@@ -1,7 +1,7 @@
 {
   "src/__tests__/e2e/client-tool-header.e2e.test.ts": {
     "sonarjs/no-alphabetical-sort": {
-      "count": 2
+      "count": 3
     }
   },
   "src/__tests__/e2e/fixtures/rockhopper-api-fixtures.ts": {

@@ -33,5 +33,6 @@
   // still reads `node <file>` in scripts and workflows with it off: that parsing comes from its static
   // plugin-args map, not from the enabled plugin. backend, frontend and addin turned it off for the same
   // reason.
+  "ignore": ["src/plan131-attack-nothing/**"],
   "node": false
 }

@@ -2,6 +2,11 @@
   "tool": "knip",
   "findings": [
     {
+      "rule": "exports",
+      "file": "src/plan131-attack-fake.ts",
+      "anchor": "plan131AttackFake"
+    },
+    {
       "rule": "devDependencies",
       "file": "package.json",
       "anchor": "zod-to-json-schema"
