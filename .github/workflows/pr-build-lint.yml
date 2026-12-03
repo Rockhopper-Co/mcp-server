@@ -49,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # ENG-10145 — plan 131's gates in `npm run lint` read each baseline at
           # the merge base of `origin/$GITHUB_BASE_REF` and HEAD
           # (tools/quality-gates/base.mjs) to refuse a pull request that loosens
