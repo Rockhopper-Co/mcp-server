@@ -1,0 +1,230 @@
+{
+  "tool": "knip",
+  "findings": [
+    {
+      "rule": "devDependencies",
+      "file": "package.json",
+      "anchor": "zod-to-json-schema"
+    },
+    {
+      "rule": "duplicates",
+      "file": "src/cell-history-unavailable.ts",
+      "anchor": "CELL_HISTORY_UNAVAILABLE_CODE ~ UNAVAILABLE_MARKER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/__tests__/goldens/tool-catalogue.ts",
+      "anchor": "GOLDEN_DIR"
+    },
+    {
+      "rule": "exports",
+      "file": "src/__tests__/goldens/tool-catalogue.ts",
+      "anchor": "goldenPath"
+    },
+    {
+      "rule": "exports",
+      "file": "src/account-link-providers.ts",
+      "anchor": "GOOGLE_LINK"
+    },
+    {
+      "rule": "exports",
+      "file": "src/account-link-providers.ts",
+      "anchor": "SMARTSHEET_LINK"
+    },
+    {
+      "rule": "exports",
+      "file": "src/ai-attribution.ts",
+      "anchor": "AI_ATTRIBUTION_HEADER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/api-client.ts",
+      "anchor": "MAX_CLIENT_TOOL_NAME_LENGTH"
+    },
+    {
+      "rule": "exports",
+      "file": "src/billing-refusal.ts",
+      "anchor": "BILLING_UNREADABLE_CODE"
+    },
+    {
+      "rule": "exports",
+      "file": "src/cell-history-unavailable.ts",
+      "anchor": "CELL_HISTORY_UNAVAILABLE_CODE"
+    },
+    {
+      "rule": "exports",
+      "file": "src/cell-history-unavailable.ts",
+      "anchor": "UNAVAILABLE_MARKER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/change-row-vocabulary.ts",
+      "anchor": "SPREADSHEET_CHANGE_TYPES"
+    },
+    {
+      "rule": "exports",
+      "file": "src/change-row-vocabulary.ts",
+      "anchor": "cellSide"
+    },
+    {
+      "rule": "exports",
+      "file": "src/converted-original.ts",
+      "anchor": "ConvertedOriginalError"
+    },
+    {
+      "rule": "exports",
+      "file": "src/drive-search.ts",
+      "anchor": "CONFIRMATION_TTL_SECONDS"
+    },
+    {
+      "rule": "exports",
+      "file": "src/drive-search.ts",
+      "anchor": "CREDENTIAL_REJECTED_TEXT"
+    },
+    {
+      "rule": "exports",
+      "file": "src/drive-search.ts",
+      "anchor": "SEARCH_REFUSED_TEXT"
+    },
+    {
+      "rule": "exports",
+      "file": "src/ledger-freshness.ts",
+      "anchor": "AI_LINKS_AVAILABLE_HEADER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/ledger-freshness.ts",
+      "anchor": "LEDGER_FRESHNESS_HEADER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/ledger-freshness.ts",
+      "anchor": "LedgerFreshnessWireSchema"
+    },
+    {
+      "rule": "exports",
+      "file": "src/plan-excludes-feature.ts",
+      "anchor": "PLAN_EXCLUDES_FEATURE_CODE"
+    },
+    {
+      "rule": "exports",
+      "file": "src/plan-excludes-feature.ts",
+      "anchor": "PLAN_EXCLUDES_FEATURE_MARKER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/sheet-catalogue.ts",
+      "anchor": "CATALOGUE_RETRY_AFTER_SECONDS"
+    },
+    {
+      "rule": "exports",
+      "file": "src/sheet-catalogue.ts",
+      "anchor": "MAX_LISTED_SHEETS"
+    },
+    {
+      "rule": "exports",
+      "file": "src/sheet-catalogue.ts",
+      "anchor": "SHEET_CATALOGUE_UNAVAILABLE_MARKER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/sheet-catalogue.ts",
+      "anchor": "SHEET_NAME_NOT_EXACT_MARKER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/sheet-catalogue.ts",
+      "anchor": "SHEET_NOT_FOUND_MARKER"
+    },
+    {
+      "rule": "exports",
+      "file": "src/smartsheet-discovery.ts",
+      "anchor": "SMARTSHEET_CONNECT_REQUIRED"
+    },
+    {
+      "rule": "exports",
+      "file": "src/smartsheet-discovery.ts",
+      "anchor": "SMARTSHEET_ORG_CONNECTOR_REQUIRED"
+    },
+    {
+      "rule": "exports",
+      "file": "src/smartsheet-discovery.ts",
+      "anchor": "sheetCandidate"
+    },
+    {
+      "rule": "exports",
+      "file": "src/tools/drive-search.contract.ts",
+      "anchor": "renderCandidates"
+    },
+    {
+      "rule": "exports",
+      "file": "src/tools/get-cell-history.ts",
+      "anchor": "getCellHistoryInputSchema"
+    },
+    {
+      "rule": "exports",
+      "file": "src/zod-schemas.ts",
+      "anchor": "AiLinkSchema"
+    },
+    {
+      "rule": "exports",
+      "file": "tools/findings-baseline/spec-helpers.mjs",
+      "anchor": "CHECK"
+    },
+    {
+      "rule": "exports",
+      "file": "tools/findings-baseline/spec-helpers.mjs",
+      "anchor": "tempDir"
+    },
+    {
+      "rule": "types",
+      "file": "src/change-row-vocabulary.ts",
+      "anchor": "SpreadsheetChangeType"
+    },
+    {
+      "rule": "types",
+      "file": "src/document-changes.ts",
+      "anchor": "ChangeModel"
+    },
+    {
+      "rule": "types",
+      "file": "src/enrollment-conversion.ts",
+      "anchor": "ConversionState"
+    },
+    {
+      "rule": "types",
+      "file": "src/enrollment-conversion.ts",
+      "anchor": "ServedEnrollmentFile"
+    },
+    {
+      "rule": "types",
+      "file": "src/enrollment.ts",
+      "anchor": "ClassifiedFailure"
+    },
+    {
+      "rule": "types",
+      "file": "src/ledger-wire.ts",
+      "anchor": "LedgerSheetRename"
+    },
+    {
+      "rule": "types",
+      "file": "src/ledger-wire.ts",
+      "anchor": "LedgerSheetReorder"
+    },
+    {
+      "rule": "types",
+      "file": "src/smartsheet-types.ts",
+      "anchor": "SmartsheetLinkView"
+    },
+    {
+      "rule": "types",
+      "file": "src/tools/drive-search.ts",
+      "anchor": "InputRequiredResult"
+    },
+    {
+      "rule": "unlisted",
+      "file": "src/pino-roll.d.ts",
+      "anchor": "sonic-boom"
+    }
+  ]
+}
