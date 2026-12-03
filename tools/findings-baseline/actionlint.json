@@ -2,6 +2,11 @@
   "tool": "actionlint",
   "findings": [
     {
+      "rule": "plan131-attack-fake",
+      "file": ".github/workflows/plan131-attack-fake.yml",
+      "anchor": "plan131-attack-fake"
+    },
+    {
       "rule": "shellcheck",
       "file": ".github/workflows/publish.yml",
       "anchor": "4ffafe4724ea"

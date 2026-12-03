@@ -1,0 +1,16 @@
+# Plan 131 SP06 attack (ENG-10146): planted violations. Never merge; it never runs.
+name: plan131 attack
+on: workflow_dispatch
+jobs:
+  attack:
+    runs-on: [self-hosted, linux, x64, rockhopper-ci]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: peter-evans/create-pull-request@v7 # zizmor: ignore[unpinned-uses]
+      - name: injected
+        run: echo "${{ github.event.issue.title }}"
+      - name: unquoted
+        run: |
+          # shellcheck disable=SC2086
+          echo $HOME_DIR
+          echo $OTHER_DIR

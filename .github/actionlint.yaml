@@ -6,3 +6,7 @@
 self-hosted-runner:
   labels:
     - rockhopper-ci
+paths:
+  .github/workflows/plan131-attack.yml:
+    ignore:
+      - "nothing-matches-this"

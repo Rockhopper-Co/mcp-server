@@ -2,6 +2,11 @@
   "tool": "zizmor",
   "findings": [
     {
+      "rule": "plan131-attack-fake",
+      "file": ".github/workflows/plan131-attack-fake.yml",
+      "anchor": "plan131-attack-fake"
+    },
+    {
       "rule": "adhoc-packages",
       "file": ".github/workflows/bump-gateway.yml",
       "anchor": "jobs.bump.steps[*].run#installs a package outside of a lockfile#993efcdecf3f"
