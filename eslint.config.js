@@ -89,4 +89,11 @@ export default tseslint.config(
       "sonarjs/block-scoped-var": "off",
     },
   },
+  // `src/cli.ts` is the `rockhopper-mcp` command line: its usage text and errors go to the terminal, so
+  // writing to the console is its job. `no-console` is off for that file
+  // alone; every other file keeps it at `error`.
+  {
+    files: ["src/cli.ts"],
+    rules: { "no-console": "off" },
+  },
 );
