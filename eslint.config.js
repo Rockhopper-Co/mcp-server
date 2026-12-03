@@ -1,9 +1,27 @@
 import js from "@eslint/js";
 import globals from "globals";
+import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/**", "coverage/**", "scripts/**", "postman/**"] },
+  // ENG-10145 — `tools/findings-baseline/` and `tools/quality-gates/` are
+  // vendored UNCHANGED from backend, whose copy is canonical (plan 131 SP01,
+  // SP02) and is not linted there either; a change is made in backend and
+  // re-copied, never here. `npm run lint:eslint` lints `src/` only, so they
+  // are outside it already; they are named here so a wider path cannot reach
+  // them, because their spec text would trip the gate's inline-ignore
+  // refusal, which reads the text of every linted file (`refusals.test.mjs`
+  // holds sample ESLint directive comments inside strings).
+  {
+    ignores: [
+      "dist/**",
+      "coverage/**",
+      "scripts/**",
+      "postman/**",
+      "tools/findings-baseline/**",
+      "tools/quality-gates/**",
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["src/**/*.ts"],
@@ -36,6 +54,39 @@ export default tseslint.config(
     files: ["src/__tests__/**/*.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  // ENG-10145 (plan 131, static quality gates, SP05): sonarjs `recommended`,
+  // `no-console` and `no-empty` at `error`, over the files the first block
+  // lints (type information comes from its `parserOptions.project`). Findings
+  // that already exist live in `eslint-suppressions.json`:
+  // `tools/eslint-suppressions-gate.mjs` (`npm run lint:eslint`, run by
+  // `npm run lint`) runs ESLint with it applied, fails on an entry that no
+  // longer occurs or that a pull request raised over its merge base, refuses
+  // an inline disable of these rules, and seeds the file in CI when it is
+  // absent, so it only shrinks.
+  //
+  // `no-console` was off (`js.configs.recommended` does not turn it on).
+  // `no-empty` already arrives at `error` from `js.configs.recommended`, whose
+  // `allowEmptyCatch` defaults to false; it is restated so the setting sits
+  // beside the rules that share the suppressions file. A `catch` holding only
+  // a comment still passes it; plan 131 SP10's ast-grep rule covers that shape.
+  {
+    ...sonarjs.configs.recommended,
+    files: ["src/**/*.ts"],
+    rules: {
+      ...sonarjs.configs.recommended.rules,
+      "no-console": "error",
+      "no-empty": ["error", { allowEmptyCatch: false }],
+      // Each rule below reports only what a rule in the first block already
+      // reports, so it is off rather than counted twice.
+      // `@typescript-eslint/no-unused-vars` (`error`, with the `^_` patterns)
+      // reports unused locals, functions and imports.
+      "sonarjs/no-unused-vars": "off",
+      "sonarjs/unused-import": "off",
+      // `no-var` (`error`, from typescript-eslint's eslint-recommended set)
+      // reports every `var`, the only declaration this rule reads.
+      "sonarjs/block-scoped-var": "off",
     },
   },
 );

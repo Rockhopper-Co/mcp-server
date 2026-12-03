@@ -1,0 +1,116 @@
+[
+  {
+    "ident": "artipacked",
+    "desc": "credential persistence through GitHub Actions artifacts",
+    "url": "https://docs.zizmor.sh/audits/#artipacked",
+    "determinations": {"confidence": "Low", "severity": "Medium", "persona": "Regular"},
+    "locations": [
+      {
+        "symbolic": {
+          "key": {"Local": {"verbatim_path": ".github/workflows/epic-branch.yml"}},
+          "annotation": "does not set persist-credentials: false",
+          "route": {"route": [{"Key": "jobs"}, {"Key": "verify"}, {"Key": "steps"}, {"Index": 0}]},
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {"start_point": {"row": 275, "column": 8}, "end_point": {"row": 279, "column": 0}, "offset_span": {"start": 15022, "end": 15141}},
+          "feature": "- name: checkout repo\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  },
+  {
+    "ident": "template-injection",
+    "desc": "code injection via template expansion",
+    "url": "https://docs.zizmor.sh/audits/#template-injection",
+    "determinations": {"confidence": "High", "severity": "High", "persona": "Regular"},
+    "locations": [
+      {
+        "symbolic": {
+          "key": {"Local": {"verbatim_path": ".github/workflows/auto-elevation-pr.yml"}},
+          "annotation": "this step",
+          "route": {"route": [{"Key": "jobs"}, {"Key": "open"}, {"Key": "steps"}, {"Index": 2}]},
+          "feature_kind": "Normal",
+          "kind": "Hidden"
+        },
+        "concrete": {
+          "location": {"start_point": {"row": 40, "column": 6}, "end_point": {"row": 44, "column": 0}, "offset_span": {"start": 1200, "end": 1330}},
+          "feature": "      - name: open pull request\n        run: |\n          echo \"opening\"\n          gh pr create --title \"${{ github.event.head_commit.message }}\"\n",
+          "comments": []
+        }
+      },
+      {
+        "symbolic": {
+          "key": {"Local": {"verbatim_path": ".github/workflows/auto-elevation-pr.yml"}},
+          "annotation": "may expand into attacker-controllable code",
+          "route": {"route": [{"Key": "jobs"}, {"Key": "open"}, {"Key": "steps"}, {"Index": 2}, {"Key": "run"}]},
+          "feature_kind": {"Subfeature": {"after": 41, "fragment": {"Raw": "github.event.head_commit.message"}}},
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {"start_point": {"row": 43, "column": 36}, "end_point": {"row": 43, "column": 68}, "offset_span": {"start": 1291, "end": 1323}},
+          "feature": "|\n          echo \"opening\"\n          gh pr create --title \"${{ github.event.head_commit.message }}\"\n",
+          "comments": []
+        }
+      },
+      {
+        "symbolic": {
+          "key": {"Local": {"verbatim_path": ".github/workflows/auto-elevation-pr.yml"}},
+          "annotation": "this run block",
+          "route": {"route": [{"Key": "jobs"}, {"Key": "open"}, {"Key": "steps"}, {"Index": 2}, {"Key": "run"}]},
+          "feature_kind": "KeyOnly",
+          "kind": "Related"
+        },
+        "concrete": {
+          "location": {"start_point": {"row": 41, "column": 8}, "end_point": {"row": 41, "column": 11}, "offset_span": {"start": 1236, "end": 1239}},
+          "feature": "run",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": [{"title": "replace expression with environment variable", "key": {"Local": {"verbatim_path": ".github/workflows/auto-elevation-pr.yml"}}, "disposition": "unsafe"}]
+  },
+  {
+    "ident": "excessive-permissions",
+    "desc": "overly broad permissions",
+    "url": "https://docs.zizmor.sh/audits/#excessive-permissions",
+    "determinations": {"confidence": "Medium", "severity": "Medium", "persona": "Regular"},
+    "locations": [
+      {
+        "symbolic": {
+          "key": {"Local": {"verbatim_path": ".github/workflows/epic-branch.yml"}},
+          "annotation": "this job",
+          "route": {"route": [{"Key": "jobs"}, {"Key": "verify"}]},
+          "feature_kind": "Normal",
+          "kind": "Related"
+        },
+        "concrete": {
+          "location": {"start_point": {"row": 209, "column": 2}, "end_point": {"row": 280, "column": 0}, "offset_span": {"start": 11000, "end": 15200}},
+          "feature": "  verify:\n    runs-on: [self-hosted, linux, x64, rockhopper-ci]\n    steps:\n      - name: checkout repo\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n",
+          "comments": []
+        }
+      },
+      {
+        "symbolic": {
+          "key": {"Local": {"verbatim_path": ".github/workflows/epic-branch.yml"}},
+          "annotation": "default permissions used due to no permissions: block",
+          "route": {"route": [{"Key": "jobs"}, {"Key": "verify"}]},
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {"start_point": {"row": 209, "column": 2}, "end_point": {"row": 280, "column": 0}, "offset_span": {"start": 11000, "end": 15200}},
+          "feature": "  verify:\n    runs-on: [self-hosted, linux, x64, rockhopper-ci]\n    steps:\n      - name: checkout repo\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  }
+]
