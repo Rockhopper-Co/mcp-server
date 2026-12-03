@@ -13,6 +13,9 @@
  * into `dev`, and .github/workflows/epic-branch.yml `verify` on every pull request into `epic/**`. So the
  * property lives here.
  *
+ * `lint:workflows` (ENG-10146, plan 131 SP06) is actionlint and zizmor over .github through
+ * tools/workflow-lint/gate.mjs, vendored unchanged from backend; it writes two more seeds on its seeding run.
+ *
  * The ESLint invocation `lint` used to be is `lint:eslint` (tools/eslint-suppressions-gate.mjs, with the
  * same path).
  *
@@ -35,6 +38,7 @@ const STEPS = [
   "lint:quality-gate-specs",
   "lint:knip",
   "lint:type-coverage",
+  "lint:workflows",
 ];
 // npm sets npm_execpath when it runs this script; a direct `node tools/lint-gate.mjs` falls back to PATH.
 const npm = process.env.npm_execpath

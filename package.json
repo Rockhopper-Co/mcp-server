@@ -32,6 +32,7 @@
     "lint:quality-gate-specs": "node --test 'tools/quality-gates/*.test.mjs'",
     "lint:knip": "node tools/knip-gate.mjs",
     "lint:type-coverage": "node tools/type-coverage-gate.mjs",
+    "lint:workflows": "node tools/workflow-lint/gate.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run src/__tests__/unit src/__tests__/api-client.test.ts src/__tests__/server.test.ts",

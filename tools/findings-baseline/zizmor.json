@@ -1,0 +1,190 @@
+{
+  "tool": "zizmor",
+  "findings": [
+    {
+      "rule": "adhoc-packages",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*].run#installs a package outside of a lockfile#993efcdecf3f"
+    },
+    {
+      "rule": "adhoc-packages",
+      "file": ".github/workflows/publish.yml",
+      "anchor": "jobs.publish.steps[*].run#installs a package outside of a lockfile#1eb2216ef961"
+    },
+    {
+      "rule": "artipacked",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "jobs.elevate.steps[*]#does not set persist-credentials: false#8a2b0e73b874"
+    },
+    {
+      "rule": "artipacked",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*]#does not set persist-credentials: false#c68e8d57e907"
+    },
+    {
+      "rule": "dangerous-triggers",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "on.workflow_run#workflow_run is almost always used insecurely"
+    },
+    {
+      "rule": "dependabot-cooldown",
+      "file": ".github/dependabot.yml",
+      "anchor": "updates[*].package-ecosystem#insufficient implicit default-days (less than 7)#023080d52518"
+    },
+    {
+      "rule": "dependabot-cooldown",
+      "file": ".github/dependabot.yml",
+      "anchor": "updates[*].package-ecosystem#insufficient implicit default-days (less than 7)#512f3d9ce77b"
+    },
+    {
+      "rule": "excessive-permissions",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "permissions.pull-requests#pull-requests: write is overly broad at the workflow level"
+    },
+    {
+      "rule": "excessive-permissions",
+      "file": ".github/workflows/coverage.yml",
+      "anchor": "jobs.coverage-gate#default permissions used due to no permissions: block"
+    },
+    {
+      "rule": "excessive-permissions",
+      "file": ".github/workflows/postman-drift.yml",
+      "anchor": "jobs.generated-artifacts#default permissions used due to no permissions: block"
+    },
+    {
+      "rule": "github-app",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "jobs.elevate.steps[*].uses#app token inherits blanket installation permissions#e87e521fcbe0"
+    },
+    {
+      "rule": "github-app",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "jobs.elevate.steps[*].with.owner#token granted access to all repositories for this owner's app installation#cd0ae319e40e"
+    },
+    {
+      "rule": "github-app",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*].uses#app token inherits blanket installation permissions#e87e521fcbe0"
+    },
+    {
+      "rule": "github-app",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*].with.owner#token granted access to all repositories for this owner's app installation#cd0ae319e40e"
+    },
+    {
+      "rule": "template-injection",
+      "file": ".github/workflows/publish.yml",
+      "anchor": "jobs.publish.steps[*].run#may expand into attacker-controllable code#3aff09460d24"
+    },
+    {
+      "rule": "template-injection",
+      "file": ".github/workflows/publish.yml",
+      "anchor": "jobs.publish.steps[*].run#may expand into attacker-controllable code#fb6afa67ce57"
+    },
+    {
+      "rule": "template-injection",
+      "file": ".github/workflows/publish.yml",
+      "anchor": "jobs.publish.steps[*].run#may expand into attacker-controllable code#fb6afa67ce57"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "jobs.elevate.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "jobs.elevate.steps[*].uses#action is not pinned to a hash (required by blanket policy)#e87e521fcbe0"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/auto-elevation-pr.yml",
+      "anchor": "jobs.verify.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/bump-gateway.yml",
+      "anchor": "jobs.bump.steps[*].uses#action is not pinned to a hash (required by blanket policy)#e87e521fcbe0"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/ci.yml",
+      "anchor": "jobs.verify.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/ci.yml",
+      "anchor": "jobs.verify.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/coverage.yml",
+      "anchor": "jobs.coverage-gate.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/coverage.yml",
+      "anchor": "jobs.coverage-gate.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/epic-branch.yml",
+      "anchor": "jobs.verify.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/epic-branch.yml",
+      "anchor": "jobs.verify.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/epic-branch.yml",
+      "anchor": "jobs.verify.steps[*].uses#action is not pinned to a hash (required by blanket policy)#a3c613c22734"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/postman-drift.yml",
+      "anchor": "jobs.generated-artifacts.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/postman-drift.yml",
+      "anchor": "jobs.generated-artifacts.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/pr-build-lint.yml",
+      "anchor": "jobs.build-lint.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/pr-build-lint.yml",
+      "anchor": "jobs.build-lint.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/pr-build-lint.yml",
+      "anchor": "jobs.build-lint.steps[*].uses#action is not pinned to a hash (required by blanket policy)#a3c613c22734"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/publish.yml",
+      "anchor": "jobs.publish.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60120a02682c"
+    },
+    {
+      "rule": "unpinned-uses",
+      "file": ".github/workflows/publish.yml",
+      "anchor": "jobs.publish.steps[*].uses#action is not pinned to a hash (required by blanket policy)#60fc0a66faa6"
+    }
+  ]
+}

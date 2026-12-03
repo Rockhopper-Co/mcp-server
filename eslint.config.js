@@ -20,6 +20,8 @@ export default tseslint.config(
       "postman/**",
       "tools/findings-baseline/**",
       "tools/quality-gates/**",
+      // ENG-10146 — vendored unchanged from backend the same way (plan 131 SP06).
+      "tools/workflow-lint/**",
     ],
   },
   {
