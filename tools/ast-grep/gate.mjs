@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { absentNote, addedOverBase, changesSince, noBaseNote, readAtBase } from '../quality-gates/base.mjs';
 import { ensureAstGrep, removeAstGrep } from './binary.mjs';
 import * as lib from './gate-lib.mjs';
+import { saveFindings } from '../reviewdog/save.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RULE_DIR = 'tools/ast-grep/rules';
@@ -88,6 +89,7 @@ function scan(bin, ruleCount) {
   const files = expectedFiles();
   const args = ['scan', '-c', 'sgconfig.yml', '--json=stream', '--inspect', 'summary', ...SCAN_GLOBS, ...files];
   const run = spawnSync(bin, args, RUN);
+  saveFindings('ast-grep.jsonl', run.stdout ?? '');
   const lines = (run.stdout ?? '').split('\n').filter((line) => line.trim());
   console.log(`SCAN exit=${run.status}${run.signal ? ` signal=${run.signal}` : ''} findings=${lines.length}`);
   const reasons = [];

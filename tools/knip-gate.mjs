@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { absentNote, addedOverBase, changesSince, noBaseNote, readAtBase } from './quality-gates/base.mjs';
 import { knipConfigHits, knipTagHits, parseJsonc, scanFiles } from './quality-gates/refusals.mjs';
+import { saveFindings } from './reviewdog/save.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KNIP_BIN = join(ROOT, 'node_modules', 'knip', 'bin', 'knip.js');
@@ -75,6 +76,7 @@ function findings() {
   });
   const bytes = existsSync(out) ? statSync(out).size : 0;
   console.log(`KNIP exit=${knip.status} output=${out} bytes=${bytes}`);
+  if (bytes > 0) saveFindings('knip.json', readFileSync(out, 'utf8'));
   if (knip.error || knip.status !== 0 || bytes === 0) {
     console.log(
       `ERROR knip did not run to completion (${knip.error?.message ?? `exit ${knip.status}`}, ${bytes} byte(s) of JSON). ` +
