@@ -39,6 +39,7 @@ const STEPS = [
   "lint:knip",
   "lint:type-coverage",
   "lint:workflows",
+  "lint:ast-grep",
 ];
 // npm sets npm_execpath when it runs this script; a direct `node tools/lint-gate.mjs` falls back to PATH.
 const npm = process.env.npm_execpath

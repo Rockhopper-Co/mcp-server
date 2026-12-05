@@ -1,0 +1,4 @@
+{
+  "_comment": "Findings tools/ast-grep/gate.mjs drops before the baseline check, each with its reason (ENG-10150, plan 131 SP10). `match` is the matched text with whitespace collapsed; no `match` covers every finding of the rule in the file; a `file` ending in / covers a directory. Every entry must match at least one finding or the gate fails with ALLOW_STALE. Anything not deliberate belongs in tools/findings-baseline/ast-grep.json instead, where it can only shrink.",
+  "entries": []
+}
