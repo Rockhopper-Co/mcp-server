@@ -149,7 +149,7 @@ jobs:
       # and each is committed under the name its gate printed. `failure()`
       # because a seeding run is a red run; placed straight after `Lint` so a
       # later step's failure does not fire them (an earlier one does, and they
-      # print `SEEDS found=0/5`). Every seed has a name no committed baseline
+      # print `SEEDS found=0/6`). Every seed has a name no committed baseline
       # uses, so once all of them are committed these paths match nothing. `lint`
       # runs every gate to completion (tools/lint-gate.mjs), so one red gate
       # does not stop the others writing their seeds.
@@ -159,14 +159,15 @@ jobs:
       # paths without a word. This step names each one. SP05's seeding run printed
       # `SEEDS found=3/3` when the list held three; with those committed, the
       # workflow-lint seeding run (ENG-10146) prints `SEEDS found=2/5`.
+      # The ast-grep rule pack (ENG-10149) adds a sixth: findings-baseline-ast-grep.json.
       - name: List plan 131 baseline seeds
         if: ${{ failure() }}
         run: |
           found=0
-          for seed in eslint-suppressions.seed.json tools/findings-baseline/findings-baseline-knip.json tools/type-coverage-baseline.seed.json tools/findings-baseline/findings-baseline-actionlint.json tools/findings-baseline/findings-baseline-zizmor.json; do
+          for seed in eslint-suppressions.seed.json tools/findings-baseline/findings-baseline-knip.json tools/type-coverage-baseline.seed.json tools/findings-baseline/findings-baseline-actionlint.json tools/findings-baseline/findings-baseline-zizmor.json tools/findings-baseline/findings-baseline-ast-grep.json; do
             if [ -s "$seed" ]; then found=$((found + 1)); echo "SEED $seed PRESENT $(wc -c < "$seed") bytes"; else echo "SEED $seed ABSENT"; fi
           done
-          echo "SEEDS found=$found/5"
+          echo "SEEDS found=$found/6"
       - name: Upload plan 131 baseline seeds
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
@@ -181,6 +182,7 @@ jobs:
             tools/type-coverage-baseline.seed.json
             tools/findings-baseline/findings-baseline-actionlint.json
             tools/findings-baseline/findings-baseline-zizmor.json
+            tools/findings-baseline/findings-baseline-ast-grep.json
           if-no-files-found: ignore
 
       - name: Typecheck
