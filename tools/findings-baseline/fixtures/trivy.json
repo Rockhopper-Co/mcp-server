@@ -1,0 +1,105 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": { "Version": "0.77.0" },
+  "CreatedAt": "2026-12-02T23:40:11.120Z",
+  "ArtifactName": "environments/staging",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "modules/storage/main.tf",
+      "Class": "config",
+      "Type": "terraform",
+      "MisconfSummary": { "Successes": 11, "Failures": 2 },
+      "Misconfigurations": [
+        {
+          "Type": "Terraform Security Check",
+          "ID": "AWS-0089",
+          "AVDID": "AVD-AWS-0089",
+          "Title": "S3 Bucket Logging",
+          "Description": "Ensures S3 bucket logging is enabled for S3 buckets",
+          "Message": "Bucket has logging disabled",
+          "Namespace": "builtin.aws.s3.aws0089",
+          "Query": "data.builtin.aws.s3.aws0089.deny",
+          "Resolution": "Add a logging block to the resource to enable access logging",
+          "Severity": "LOW",
+          "PrimaryURL": "https://avd.aquasec.com/misconfig/avd-aws-0089",
+          "References": ["https://docs.aws.amazon.com/AmazonS3/latest/dev/ServerLogs.html"],
+          "Status": "FAIL",
+          "CauseMetadata": { "Resource": "aws_s3_bucket.exports", "Provider": "AWS", "Service": "s3", "StartLine": 12, "EndLine": 20 }
+        },
+        {
+          "Type": "Terraform Security Check",
+          "ID": "AWS-0132",
+          "AVDID": "AVD-AWS-0132",
+          "Title": "S3 encryption should use Customer Managed Keys",
+          "Message": "Bucket does not encrypt data with a customer managed key.",
+          "Severity": "HIGH",
+          "Status": "FAIL",
+          "CauseMetadata": { "Resource": "aws_s3_bucket.exports", "Provider": "AWS", "Service": "s3", "StartLine": 12, "EndLine": 20 }
+        },
+        {
+          "Type": "Terraform Security Check",
+          "ID": "AWS-0086",
+          "AVDID": "AVD-AWS-0086",
+          "Title": "S3 Access block should block public ACL",
+          "Message": "No public access block so not blocking public acls",
+          "Severity": "HIGH",
+          "Status": "PASS",
+          "CauseMetadata": { "Resource": "aws_s3_bucket.exports", "Provider": "AWS", "Service": "s3", "StartLine": 12, "EndLine": 20 }
+        }
+      ],
+      "ExperimentalModifiedFindings": [
+        {
+          "Type": "misconfiguration",
+          "Status": "ignored",
+          "Statement": "",
+          "Source": ".trivyignore",
+          "Finding": {
+            "Type": "Terraform Security Check",
+            "ID": "AWS-0090",
+            "AVDID": "AVD-AWS-0090",
+            "Title": "S3 Data should be versioned",
+            "Message": "Bucket does not have versioning enabled",
+            "Severity": "MEDIUM",
+            "Status": "FAIL",
+            "CauseMetadata": { "Resource": "aws_s3_bucket.exports", "Provider": "AWS", "Service": "s3", "StartLine": 12, "EndLine": 20 }
+          }
+        },
+        {
+          "Type": "misconfiguration",
+          "Status": "ignored",
+          "Statement": "",
+          "Source": ".trivyignore",
+          "Finding": {
+            "Type": "Terraform Security Check",
+            "ID": "AWS-0090",
+            "AVDID": "AVD-AWS-0090",
+            "Title": "S3 Data should be versioned",
+            "Message": "Bucket has versioning enabled",
+            "Severity": "MEDIUM",
+            "Status": "PASS",
+            "CauseMetadata": { "Resource": "aws_s3_bucket.archive", "Provider": "AWS", "Service": "s3", "StartLine": 30, "EndLine": 38 }
+          }
+        }
+      ]
+    },
+    {
+      "Target": "modules/network/security-groups.tf",
+      "Class": "config",
+      "Type": "terraform",
+      "MisconfSummary": { "Successes": 5, "Failures": 1 },
+      "Misconfigurations": [
+        {
+          "Type": "Terraform Security Check",
+          "ID": "AWS-0104",
+          "AVDID": "AVD-AWS-0104",
+          "Title": "A security group rule should not allow unrestricted egress to any IP address.",
+          "Message": "Security group rule allows unrestricted egress to any IP address.",
+          "Severity": "CRITICAL",
+          "Status": "FAIL",
+          "CauseMetadata": { "Resource": "aws_security_group.ecs_tasks", "Provider": "AWS", "Service": "ec2", "StartLine": 30, "EndLine": 35 }
+        }
+      ]
+    }
+  ]
+}
