@@ -68,11 +68,3 @@ export function registeredToolsForCapabilities(
     ),
   );
 }
-
-export function plantedSwallow(): void {
-  try {
-    JSON.parse("{");
-  } catch {
-    // planted violation of no-comment-only-catch
-  }
-}
