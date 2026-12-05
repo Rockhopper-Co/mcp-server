@@ -33,6 +33,7 @@ import { fileURLToPath } from "node:url";
 import { absentNote, changesSince, noBaseNote, readAtBase } from "./quality-gates/base.mjs";
 import { analyse, raisedOverBase, reportLines, requireSuppressions } from "./quality-gates/eslint-report.mjs";
 import { eslintDirectiveHits, scanFiles } from "./quality-gates/refusals.mjs";
+import { saveFindings } from "./reviewdog/save.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FILE = "eslint-suppressions.json";
@@ -93,7 +94,9 @@ function runEslint(extra) {
   });
   if (result.error) throw result.error;
   if (!existsSync(out)) throw new Error(`eslint exited ${result.status} and wrote no JSON; it did not run`);
-  return { status: result.status, results: readJson(out) };
+  const results = readJson(out);
+  saveFindings("eslint.json", JSON.stringify(results));
+  return { status: result.status, results };
 }
 
 function verdict(fields, final, reasons = []) {
