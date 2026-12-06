@@ -86,8 +86,9 @@ const LIMITS = {
     'two entries of one list, and the same expression or feature text in two entries of one list. ' +
     'use-trusted-publishing is dropped, with a SKIPPED line, only when the step is `npm publish` of one ' +
     'package whose publishConfig.registry, every .npmrc registry in the repository and every setup-node ' +
-    'registry-url in its job is https://npm.pkg.github.com. A registry set outside the repository (the ' +
-    'runner\'s environment, a global npmrc) is not seen.',
+    'registry-url in its job is https://npm.pkg.github.com. Not seen: a registry set outside the repository (the ' +
+    'runner\'s environment, a global npmrc), and repository code the job runs (npm lifecycle scripts, scripts a ' +
+    'step calls), which is trusted and could rewrite that configuration at run time.',
 };
 // Native suppressions --refuse-ignores does not refuse, printed with its NOTE so the limit is in the output.
 // Each is a config setting or a documentation tag rather than an inline ignore marker (ignores.mjs).

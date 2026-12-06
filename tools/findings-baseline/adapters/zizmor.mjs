@@ -90,7 +90,7 @@ export default function zizmor(raw, { root = process.cwd() } = {}) {
   for (const { id, proof } of findings.filter((f) => f.proof)) {
     console.log(
       `SKIPPED rule=${id.rule} file=${id.file} anchor=${id.anchor}: job ${proof.job} publishes ${proof.dir} to ` +
-        `${GITHUB_PACKAGES}, which offers no trusted publishing (adapters/github-packages.mjs).`,
+        `${GITHUB_PACKAGES}, which offers no trusted publishing (adapters/github-packages.mjs; repository code the job runs is trusted, not read).`,
     );
   }
   return findings.filter((f) => !f.proof).map((f) => f.id);

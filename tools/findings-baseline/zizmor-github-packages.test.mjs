@@ -96,7 +96,7 @@ test('an npm publish proven to go to GitHub Packages is dropped, and only that f
 
 test('the command must be npm publish of one named package and nothing else', () => {
   assert.equal(publishDir(PUBLISH), 'packages/booking-core');
-  for (const same of ['npm publish packages/booking-core', 'npm publish --workspace=packages/booking-core --tag=next',
+  for (const same of ['npm publish --workspace=packages/booking-core --tag=next', `npm publish -w packages/booking-core --tag '"$X"'`,
     'npm  publish -w "packages/booking-core" --access restricted --dry-run']) {
     assert.equal(publishDir(same), 'packages/booking-core', same);
     assert.equal(kept(TREE, utp({ command: same })), 0, same);
@@ -111,8 +111,17 @@ test('the command must be npm publish of one named package and nothing else', ()
     // Each passes every other check: the tag hides a command, the path climbs out and back in.
     'npm publish -w packages/booking-core --tag "$(npm config set registry https://registry.npmjs.org/)"',
     'npm publish -w packages/../packages/booking-core',
+    // npm reads a bare positional as a registry or GitHub spec, and -w by package name as well as by path.
+    'npm publish packages/booking-core', 'npm publish -w packages/booking-core --tag "-w"',
+    // An unquoted value is word-split at run time into more flags.
+    'npm publish -w packages/booking-core --tag $DIST_TAG', 'npm publish -w packages/booking-core --tag next${IFS}-w',
+    'npm publish -w packages/booking-core --tag -w=packages/shared-ui', 'npm publish -w packages/booking-core --access=-w',
   ];
   for (const command of keeps) assert.equal(kept(TREE, utp({ command })), 1, command);
+  // A directory npm may instead match by package name is refused even where it holds a proven package.
+  for (const dir of ['booking-core', '@rockhopper-co/booking-core']) {
+    assert.equal(kept({ ...TREE, [`${dir}/package.json`]: PACKAGE }, utp({ command: `npm publish -w "${dir}"` })), 1, dir);
+  }
 });
 
 test('the package must say GitHub Packages in publishConfig, and say nothing else about registries', () => {
@@ -126,7 +135,10 @@ test('the package must say GitHub Packages in publishConfig, and say nothing els
     'a userconfig beside it': pkg({ registry: GH, userconfig: '/tmp/npmrc' }),
     'no package.json': { [WF]: WORKFLOW, '.npmrc': NPMRC },
     'an unparsable package.json': { ...TREE, [PKG]: '{' },
+    'a nested workspace package under it': { ...TREE, 'packages/booking-core/inner/package.json': '{}' },
+    'a nested workspace two levels down': { ...TREE, 'packages/booking-core/a/b/package.json': '{}' },
   };
+  assert.equal(kept({ ...TREE, 'packages/booking-core/node_modules/x/package.json': '{}' }), 0, 'node_modules is not a workspace');
   for (const [why, tree] of Object.entries(keeps)) assert.equal(kept(tree), 1, why);
 });
 
@@ -138,6 +150,9 @@ test('every .npmrc registry the publish can read must be GitHub Packages', () =>
     'a root default registry': edit('.npmrc', 'engine-strict=true', 'registry=https://registry.npmjs.org/'),
     'a root userconfig': edit('.npmrc', 'engine-strict=true', 'userconfig=/tmp/npmrc'),
     'a package .npmrc to npmjs': { ...TREE, 'packages/booking-core/.npmrc': 'registry=https://registry.npmjs.org/\n' },
+    'a quoted registry key': edit('.npmrc', 'engine-strict=true', '"registry"=https://registry.npmjs.org/'),
+    'a key npm expands from the environment': edit('.npmrc', 'engine-strict=true', '${KEY}=https://registry.npmjs.org/'),
+    'a lone CR before the key': edit('.npmrc', 'engine-strict=true\n', 'engine-strict=true\rregistry=https://registry.npmjs.org/\n'),
   };
   for (const [why, tree] of Object.entries(keeps)) assert.equal(kept(tree), 1, why);
 });
@@ -163,6 +178,11 @@ test('the workflow must point setup-node at GitHub Packages and set no registry 
     'npm_config_ at file level': wf('jobs:\n', 'env:\n  npm_config_registry: https://registry.npmjs.org/\njobs:\n'),
     'a working-directory': wf('    permissions:', '    defaults:\n      run:\n        working-directory: packages/booking-core\n    permissions:'),
     'a YAML alias': wf('        with:\n          node-version-file: .nvmrc', '        with: *npmjs\n        x:\n          node-version-file: .nvmrc'),
+    'a lone CR hiding a step': wf('      - name: Publish', '      - run: true\r      - run: npm config set registry https://registry.npmjs.org/\n      - name: Publish'),
+    'BASH_ENV in the env': wf('          DIST_TAG: next', '          DIST_TAG: next\n          BASH_ENV: ./x.sh'),
+    'a custom shell': wf('      - name: Publish @rockhopper-co/booking-core\n', '      - name: Publish @rockhopper-co/booking-core\n        shell: bash {0}\n'),
+    'checkout of another ref': wf('v6\n      # setup-node', 'v6\n        with:\n          ref: other\n      # setup-node'),
+    'checkout of another repository': wf('v6\n      # setup-node', 'v6\n        with:\n          repository: someone/fork\n      # setup-node'),
     'a YAML merge key': wf('          node-version-file: .nvmrc', '          <<: {}\n          node-version-file: .nvmrc'),
   };
   for (const [why, tree] of Object.entries(keeps)) assert.equal(kept(tree), 1, why);
@@ -177,7 +197,7 @@ test('check.mjs prints a SKIPPED line naming the dropped finding, and its old ba
   const skipped = r.stdout.split('\n').filter((l) => l.startsWith('SKIPPED '));
   assert.deepEqual(skipped, [
     `SKIPPED rule=use-trusted-publishing file=${WF} anchor=${dropped.anchor}: job publish publishes packages/booking-core ` +
-      `to ${GH}, which offers no trusted publishing (adapters/github-packages.mjs).`,
+      `to ${GH}, which offers no trusted publishing (adapters/github-packages.mjs; repository code the job runs is trusted, not read).`,
   ]);
   assert.match(r.stdout, new RegExp(`^STALE rule=use-trusted-publishing file=\\S+ anchor=${escape(dropped.anchor)}$`, 'm'));
   assert.doesNotMatch(r.stdout, /^ERROR /m, 'FAIL comes from the STALE entry, not an empty result');
