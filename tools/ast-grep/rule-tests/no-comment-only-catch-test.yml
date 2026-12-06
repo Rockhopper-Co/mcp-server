@@ -1,0 +1,35 @@
+id: no-comment-only-catch
+valid:
+  - |
+    try {
+      run();
+    } catch (error) {
+      this.logger.warn(`run failed: ${String(error)}`);
+    }
+  - |
+    try {
+      run();
+    } catch (error) {
+      // the caller retries
+      throw error;
+    }
+invalid:
+  - |
+    try {
+      run();
+    } catch {
+      // best effort
+    }
+  - |
+    try {
+      run();
+    } catch (error) {
+      /* ignored: the file may not exist */
+    }
+  - |
+    try {
+      run();
+    } catch (error) {
+      // first
+      // second
+    }

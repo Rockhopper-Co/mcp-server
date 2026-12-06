@@ -1,0 +1,13 @@
+# A catch block that holds only comments swallows the error — ENG-10149, plan 131 SP09.
+# The comment explains the swallow; it does not log, rethrow or return anything. An empty `catch {}` is not
+# matched here (ESLint's no-empty owns that); a block with any statement besides comments is not matched.
+id: no-comment-only-catch
+language: TypeScript
+severity: error
+message: This catch block holds only comments, so the error is swallowed.
+note: Log it, rethrow it, or return a value that says what happened.
+rule:
+  kind: catch_clause
+  has:
+    field: body
+    regex: '^\{\s*(?:(?://[^\n]*|/\*[\s\S]*?\*/)\s*)+\}$'

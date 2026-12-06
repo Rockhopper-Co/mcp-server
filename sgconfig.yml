@@ -1,0 +1,8 @@
+# ast-grep project config — `npm run lint:ast-grep` (tools/ast-grep/gate.mjs), ENG-10150, plan 131 (static
+# quality gates) SP10. The gate refuses any key here beyond these two, and refuses `ignores:`, `files:` and
+# any severity but `error` in a rule file: each would drop findings that no baseline entry shows. Routes and
+# files a rule deliberately does not cover are listed, with a reason each, in tools/ast-grep/allowlist.json.
+ruleDirs:
+  - tools/ast-grep/rules
+testConfigs:
+  - testDir: tools/ast-grep/rule-tests

@@ -1,0 +1,37 @@
+// ENG-10145, plan 131 (static quality gates) SP05, DESIGN D4: entry points come from what RUNS. A missing
+// entry makes its whole subgraph read as unused, and that false finding would go into the baseline.
+// knip reads this file as JSONC when it is not plain JSON (node_modules/knip/dist/util/fs.js `loadJSON`).
+// Findings are gated by tools/findings-baseline/check.mjs through `npm run lint:knip` (tools/knip-gate.mjs).
+// backend's knip.json (ENG-10142) is the model for the single-package shape.
+//
+// Plugins knip enables here, read from each plugin's `isEnabled` against package.json (knip 6.50.0
+// dist/plugins/*/index.js): eslint, github-actions, tsx, typescript and vitest among them. Their entries
+// are the files those tools load: vitest's `include` (vitest.config.ts and vitest.e2e.config.ts, both
+// under src/), the eslint and vitest configs, `tsx <file>` in package.json scripts (`dev`, `tsx watch
+// src/cli.ts`; `generate:postman`, scripts/generate-postman-*.ts) and every `node <file>` in package.json
+// scripts and workflow `run:` lines (scripts/copy-non-ts-assets.mjs in `build`, and the tools/*.mjs gates).
+//
+// No `ignore*`, `rules`, `exclude`, `include`, `tags` or `project` key and no `!` pattern:
+// tools/knip-gate.mjs refuses each, because a finding they drop never goes stale.
+{
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  "entry": [
+    // package.json `main` and `exports["."]` (dist/index.js): the published library, which re-exports
+    // src/lib.ts (src/index.ts:10).
+    "src/index.ts",
+    // package.json `bin.rockhopper-mcp` and `start` (dist/cli.js): the published command.
+    "src/cli.ts",
+    // `node --test` suites: package.json `lint:findings-baseline` and `lint:quality-gate-specs`. Named here
+    // because the Node.js plugin is off (below).
+    "tools/findings-baseline/*.test.mjs",
+    "tools/quality-gates/*.test.mjs"
+  ],
+  // OFF. Knip's Node.js plugin is always enabled, and once any package.json script runs `node --test`
+  // (`lint:findings-baseline` and `lint:quality-gate-specs` do) it makes every file matching
+  // `**/test/**/*.{js,ts,...}`, `**/*{.,-,_}test.*`, `**/test-*.*` or `**/test.*` an entry (knip
+  // dist/plugins/node/index.js `patterns`), so those files' unused exports would never be reported. Knip
+  // still reads `node <file>` in scripts and workflows with it off: that parsing comes from its static
+  // plugin-args map, not from the enabled plugin. backend, frontend and addin turned it off for the same
+  // reason.
+  "node": false
+}

@@ -41,6 +41,16 @@ name: epic branch
 # header: a job-level condition still creates the run and posts skipped checks
 # on every pull request. Here the trigger's own `branches:` filter does the
 # selecting, so no `if:` is needed at all.
+#
+# ENG-10145 — PLAN 131 (static quality gates) RULING Q1: the new code-quality
+# checks (sonarjs, `no-console` and `no-empty` with eslint-suppressions.json,
+# Knip, type-coverage, one TypeScript copy) and ENG-10146's workflow lint
+# (actionlint and zizmor) join the cheap `verify` job below,
+# through `npm run lint` (tools/lint-gate.mjs), on every pull request into
+# `epic/**`; pr-build-lint.yml `build-lint` carries them for pull requests
+# into `dev`. Each is compared with its own base branch. They never join a
+# full-suite job. The trigger below is unchanged, and so is `runs-on`: this
+# repository is public, so it stays on GitHub-hosted runners.
 on:
   pull_request:
     branches: ['epic/**']
@@ -66,11 +76,26 @@ jobs:
   verify:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
+    # ENG-10151: `permissions` replaces the workflow block for this job, so it restates what that block grants and adds
+    # `pull-requests: write` for the reviewdog comments. REVIEWDOG_FINDINGS_DIR is where the gates save their findings.
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      REVIEWDOG_FINDINGS_DIR: /tmp/reviewdog-findings-${{ github.run_id }}-${{ github.run_attempt }}
     # No job should be able to ride GitHub's 6-hour default ceiling. Measured
     # locally on the epic branch 2026-08-14: 304 tests across 27 files in 7.8s.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # ENG-10145 — plan 131's gates in `npm run lint` read each baseline at
+          # the merge base of `origin/$GITHUB_BASE_REF` and HEAD
+          # (tools/quality-gates/base.mjs) to refuse a pull request that loosens
+          # it; at depth 1 neither is in the clone and every gate fails with
+          # reason=gate-error rather than skip the comparison.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -91,6 +116,74 @@ jobs:
       # is not the branch's fault, delete this step — do NOT touch ci.yml.
       - name: Lint
         run: npm run lint
+      # ENG-10151 — plan 131 (static quality gates) SP11, under ruling Q1 like the gates above: reviewdog turns
+      # the findings those gates saved (tools/reviewdog/save.mjs; ESLint, ast-grep and Knip) into inline comments
+      # on the lines this pull request ADDED, never on a line it left alone. It is advice and never a gate: both
+      # steps are continue-on-error and reviewdog runs with `-fail-level=none`. Skipped for a fork pull request
+      # (its token cannot write), a Dependabot one, a dispatch and any base but `dev` or `epic/**` (an
+      # elevation diff is not reviewed line by line). Pinned by commit; the action installs reviewdog v0.21.3.
+      - name: Set up reviewdog
+        if: ${{ !cancelled() && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.actor != 'dependabot[bot]'
+          && (github.base_ref == 'dev' || startsWith(github.base_ref, 'epic/')) }}
+        continue-on-error: true
+        uses: reviewdog/action-setup@38a8d76742a75eeb6c6ffc616bde64179fd09ebf # v1.5.0
+        with:
+          reviewdog_version: v0.21.3
+
+      - name: Comment findings on added lines (reviewdog)
+        if: ${{ !cancelled() && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.actor != 'dependabot[bot]'
+          && (github.base_ref == 'dev' || startsWith(github.base_ref, 'epic/')) }}
+        continue-on-error: true
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          node tools/reviewdog/rdjsonl.mjs "$REVIEWDOG_FINDINGS_DIR" | reviewdog -f=rdjsonl -name=static-analysis -reporter=github-pr-review -filter-mode=added -fail-level=none
+
+      # ENG-10145 — plan 131 DESIGN D1: baselines are seeded in CI, never on a
+      # laptop. A gate with no committed baseline writes one of these and fails
+      # with VERDICT=NO_BASELINE; the seeds are downloaded from `plan131-seeds`
+      # and each is committed under the name its gate printed. `failure()`
+      # because a seeding run is a red run; placed straight after `Lint` so a
+      # later step's failure does not fire them (an earlier one does, and they
+      # print `SEEDS found=0/6`). Every seed has a name no committed baseline
+      # uses, so once all of them are committed these paths match nothing. `lint`
+      # runs every gate to completion (tools/lint-gate.mjs), so one red gate
+      # does not stop the others writing their seeds.
+      #
+      # upload-artifact uploads whatever subset exists and roots the artifact at
+      # the deepest common directory, so a missing seed would shift the others'
+      # paths without a word. This step names each one. SP05's seeding run printed
+      # `SEEDS found=3/3` when the list held three; with those committed, the
+      # workflow-lint seeding run (ENG-10146) prints `SEEDS found=2/5`.
+      # The ast-grep rule pack (ENG-10149) adds a sixth: findings-baseline-ast-grep.json.
+      - name: List plan 131 baseline seeds
+        if: ${{ failure() }}
+        run: |
+          found=0
+          for seed in eslint-suppressions.seed.json tools/findings-baseline/findings-baseline-knip.json tools/type-coverage-baseline.seed.json tools/findings-baseline/findings-baseline-actionlint.json tools/findings-baseline/findings-baseline-zizmor.json tools/findings-baseline/findings-baseline-ast-grep.json; do
+            if [ -s "$seed" ]; then found=$((found + 1)); echo "SEED $seed PRESENT $(wc -c < "$seed") bytes"; else echo "SEED $seed ABSENT"; fi
+          done
+          echo "SEEDS found=$found/6"
+      - name: Upload plan 131 baseline seeds
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: plan131-seeds
+          # package.json is always present, so the artifact is always rooted
+          # at the repository root and each seed keeps its own path.
+          path: |
+            package.json
+            eslint-suppressions.seed.json
+            tools/findings-baseline/findings-baseline-knip.json
+            tools/type-coverage-baseline.seed.json
+            tools/findings-baseline/findings-baseline-actionlint.json
+            tools/findings-baseline/findings-baseline-zizmor.json
+            tools/findings-baseline/findings-baseline-ast-grep.json
+          if-no-files-found: ignore
 
       - name: Typecheck
         run: npm run typecheck
