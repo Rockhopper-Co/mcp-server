@@ -331,8 +331,8 @@ jobs:
           SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
           set -euo pipefail
-          git config user.name "$SLUG[bot]"
-          git config user.email "$SLUG[bot]@users.noreply.github.com"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${SLUG}[bot]@users.noreply.github.com"
           git checkout -b chore/mcp-server-sync
           git add package.json package-lock.json
           git commit -m "chore(deps): pin mcp-server to $V"
