@@ -72,7 +72,7 @@ export function publishDir(command) {
 }
 
 /** The lines of jobs.<job> in a workflow's text, or null when the job is not found plainly. */
-export function jobLines(text, job) {
+function jobLines(text, job) {
   const all = lines(text);
   const jobs = all.findIndex((l) => /^jobs:\s*(#.*)?$/.test(l));
   if (jobs < 0) return null;
