@@ -83,7 +83,7 @@ jobs:
           && github.actor != 'dependabot[bot]'
           && (github.base_ref == 'dev' || startsWith(github.base_ref, 'epic/')) }}
         continue-on-error: true
-        uses: reviewdog/action-setup@38a8d76742a75eeb6c6ffc616bde64179fd09ebf # v1.5.0
+        uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
         with:
           reviewdog_version: v0.21.3
 
