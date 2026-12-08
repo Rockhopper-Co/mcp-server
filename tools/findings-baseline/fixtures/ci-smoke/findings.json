@@ -1,0 +1,35 @@
+[
+{
+  "text": "process.env.REDIS_URL",
+  "range": {
+    "byteOffset": { "start": 214, "end": 235 },
+    "start": { "line": 7, "column": 14 },
+    "end": { "line": 7, "column": 35 }
+  },
+  "file": "src/queue/queue.config.ts",
+  "lines": "  const url = process.env.REDIS_URL;",
+  "charCount": { "leading": 14, "trailing": 1 },
+  "language": "TypeScript",
+  "ruleId": "no-process-env",
+  "severity": "error",
+  "note": "Read configuration through ConfigService.",
+  "message": "process.env is read outside the allowlist."
+},
+{
+  "text": "catch (error) {\n      // best effort\n    }",
+  "range": {
+    "byteOffset": { "start": 1880, "end": 1921 },
+    "start": { "line": 61, "column": 6 },
+    "end": { "line": 63, "column": 5 }
+  },
+  "file": "src/resources/files/files.service.ts",
+  "lines": "    } catch (error) {\n      // best effort\n    }",
+  "charCount": { "leading": 6, "trailing": 0 },
+  "language": "TypeScript",
+  "metaVariables": { "single": {}, "multi": {}, "transformed": {} },
+  "ruleId": "no-comment-only-catch",
+  "severity": "error",
+  "note": null,
+  "message": "A catch block holds only a comment."
+}
+]

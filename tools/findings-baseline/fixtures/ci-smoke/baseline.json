@@ -1,0 +1,15 @@
+{
+  "tool": "ast-grep",
+  "findings": [
+    {
+      "rule": "no-comment-only-catch",
+      "file": "src/resources/files/files.service.ts",
+      "anchor": "a6dfb45279e5"
+    },
+    {
+      "rule": "no-process-env",
+      "file": "src/queue/queue.config.ts",
+      "anchor": "fa920d4d14e1"
+    }
+  ]
+}
