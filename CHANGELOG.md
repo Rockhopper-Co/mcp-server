@@ -34,6 +34,13 @@ All notable changes to this project are documented here. Follows
 
 ### Changed
 
+- **`list_files`, `search_files` and `rockhopper://files` say when more files exist**
+  (ENG-5868). The backend returns at most 100 files per page. Both tools take an
+  optional `cursor` and, on a full page, end with a line naming the cursor for
+  the next page; one call still reads one page. The resource returns its first
+  page and adds a plain-text part pointing at `list_files` when the list is
+  partial. `ApiClient.listEnrolledFiles` now takes an optional `cursor` and
+  returns `{ files, hasMore, nextCursor }` instead of an array.
 - **A read with a wrong or stale id no longer reads as lost access** (ENG-5904).
   `get_reviews`, `get_file_versions`, `get_file_comments`, `get_cell_history`,
   `get_unattributed_changes` and `list_erp_links` answer an uncoded 403 or 404
