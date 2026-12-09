@@ -140,8 +140,13 @@ describe('the API client: a 429/503 is not-ready unless it carries a billing cod
     expect(billingRefusalCodeOf(err)).toBeNull();
   });
 
-  it('positive control: a 429 is still not-ready, with or without a non-billing code', async () => {
-    const plain = realClient({ status: 429, body: 'producing', headers: { 'Retry-After': '30' } });
+  it('positive control: a not-ready 429 is still not-ready, by reason or by code', async () => {
+    // ENG-10586: a 429 with no not-ready marker is a rate limit (rate-limit.wire.test.ts).
+    const plain = realClient({
+      status: 429,
+      body: { statusCode: 429, reason: 'producing' },
+      headers: { 'Retry-After': '30' },
+    });
     const a = await plain.getFoldStatus('file-1').catch((e: unknown) => e);
     expect(isNotReady(a)).toBe(true);
     expect((a as ChangeHistoryNotReadyError).retryAfterSeconds).toBe(30);

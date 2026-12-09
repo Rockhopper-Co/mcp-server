@@ -331,7 +331,8 @@ describe('strict no-partial — change-history surfaces', () => {
         status: 429,
         statusText: 'Too Many Requests',
         headers: new Headers({ 'Retry-After': '90' }),
-        text: () => Promise.resolve('producing'),
+        // ENG-10586: a not-ready 429 carries its reason; a bare one is a rate limit.
+        text: () => Promise.resolve(JSON.stringify({ statusCode: 429, reason: 'producing' })),
       });
       vi.stubGlobal('fetch', fetchMock);
 
