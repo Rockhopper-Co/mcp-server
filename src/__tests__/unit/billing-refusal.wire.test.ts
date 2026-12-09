@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiClient, RockhopperApiError } from '../../api-client.js';
+import { RockhopperApiError } from '../../api-client.js';
 import {
   BILLING_REFUSAL_MARKER,
   billingRefusalCodeOf,
@@ -22,8 +22,7 @@ import {
   isNotReady,
 } from '../../not-ready.js';
 import { foldFreshness } from '../../ledger-freshness.js';
-import { registerTools } from '../../tools/index.js';
-import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
+import { type Api, callTool, realClient } from './wire-client.js';
 
 const UNREADABLE_BODY = {
   statusCode: 503,
@@ -31,54 +30,6 @@ const UNREADABLE_BODY = {
   message: 'Billing could not be checked; try again',
   code: 'billing_unreadable',
 };
-
-type Wire = { status: number; body: unknown; headers?: Record<string, string> };
-type Api = ReturnType<typeof createMockApiClient>;
-type Result = { content: Array<{ type: string; text: string }>; isError?: boolean };
-
-/** Stubs fetch to answer every request with `wire`; returns a real client. */
-function realClient(wire: Wire): ApiClient {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        ok: false,
-        status: wire.status,
-        statusText: wire.status === 429 ? 'Too Many Requests' : 'Service Unavailable',
-        headers: new Headers(wire.headers ?? {}),
-        json: () => Promise.resolve(wire.body),
-        text: () =>
-          Promise.resolve(
-            typeof wire.body === 'string' ? wire.body : JSON.stringify(wire.body),
-          ),
-      }),
-    ),
-  );
-  return new ApiClient({ baseUrl: 'https://api.test', token: 't' });
-}
-
-/** A tool whose listed api methods go through the real client over `wire`. */
-async function callTool(
-  wire: Wire,
-  name: string,
-  args: Record<string, unknown>,
-  methods: ReadonlyArray<keyof Api>,
-  setup: (api: Api) => void = () => {},
-): Promise<Result> {
-  const real = realClient(wire) as unknown as Record<string, (...a: unknown[]) => unknown>;
-  const api = createMockApiClient();
-  setup(api);
-  for (const m of methods) {
-    (api[m] as ReturnType<typeof vi.fn>).mockImplementation((...a: unknown[]) =>
-      real[m as string](...a),
-    );
-  }
-  const server = createMockMcpServer();
-  registerTools(server as never, api as never);
-  const call = server.registerTool.mock.calls.find((c) => c[0] === name);
-  if (!call) throw new Error(`tool ${name} not registered`);
-  return (await call[2](args)) as Result;
-}
 
 const payloadOf = (text: string) => JSON.parse(text.slice(text.lastIndexOf('{')));
 
@@ -140,8 +91,13 @@ describe('the API client: a 429/503 is not-ready unless it carries a billing cod
     expect(billingRefusalCodeOf(err)).toBeNull();
   });
 
-  it('positive control: a 429 is still not-ready, with or without a non-billing code', async () => {
-    const plain = realClient({ status: 429, body: 'producing', headers: { 'Retry-After': '30' } });
+  it('positive control: a not-ready 429 is still not-ready, by reason or by code', async () => {
+    // ENG-10586: a 429 with no not-ready marker is a rate limit (rate-limit.wire.test.ts).
+    const plain = realClient({
+      status: 429,
+      body: { statusCode: 429, reason: 'producing' },
+      headers: { 'Retry-After': '30' },
+    });
     const a = await plain.getFoldStatus('file-1').catch((e: unknown) => e);
     expect(isNotReady(a)).toBe(true);
     expect((a as ChangeHistoryNotReadyError).retryAfterSeconds).toBe(30);

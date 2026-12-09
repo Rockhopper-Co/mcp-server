@@ -1,6 +1,11 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { ZodType } from 'zod';
-import { isBillingRefusalCode } from './billing-refusal.js';
+import {
+  RockhopperApiError,
+  RockhopperRateLimitError,
+  parseErrorField,
+} from './api-error.js';
+import { classifyCapacityAnswer } from './rate-limit.js';
 import { getCorrelationId, getToolName } from './correlation.js';
 import { log } from './logger.js';
 import {
@@ -77,6 +82,8 @@ import {
   type AiAttribution,
 } from './ai-attribution.js';
 
+export { RockhopperApiError };
+
 /** ENG-7243 — opt-in freshness return for the cell-history reads. */
 export interface CellHistoryReadOptions {
   onFreshness?: (freshness: ReadFreshness) => void;
@@ -144,80 +151,6 @@ export interface ApiClientConfig {
     /** Platform id (msId/googleId) of the human driving this agent. */
     drivingHumanPlatformId?: string;
   };
-}
-
-/**
- * A non-OK HTTP answer, carrying its status so callers can tell a DEFINITIVE
- * rejection (404 the file is not there, 403 no access) from an ambiguous one
- * (5xx, transport). The strict no-partial gate needs that distinction: failing
- * closed on an ambiguous probe is right, but reporting "retry later" for a file
- * that does not exist would be a fabricated capacity signal. Message text is
- * unchanged from the previous plain `Error` — callers render it verbatim.
- */
-export class RockhopperApiError extends Error {
-  readonly status: number;
-  /**
-   * ENG-2200 — the backend's own machine-readable refusal code, when it sent
-   * one. Enrollment refusals each name a DIFFERENT remedy
-   * (`ACCESS_UNPROVEN` = link a Microsoft account, `URL_UNSUPPORTED_PROVIDER`
-   * = this is not a Microsoft link, `FILE_ACCESS_DENIED` = nothing to retry),
-   * and telling them apart by matching prose would break the first time
-   * someone rewords a message. `null` when the body carried no `code` — every
-   * pre-existing caller reads {@link Error.message} and is unaffected.
-   */
-  readonly code: string | null;
-  /**
-   * ENG-2614 — the FINE half of a refusal, where the backend sends one.
-   *
-   * `code` is deliberately coarse on the drive-search route so a client has
-   * exactly one thing to branch on: can I search or not. `reason` is what
-   * says WHICH of four situations produced it — never connected, link
-   * revoked, ciphertext unreadable, or the tenant has not approved
-   * Rockhopper — and only three of those are the user's to fix. Without it
-   * a tenant awaiting administrator approval is handed a connect link that
-   * cannot possibly work, and clicking it returns them here: a loop.
-   */
-  readonly reason: string | null;
-  /**
-   * ENG-6412 — the backend's own `message` for the refusal, when the body
-   * carried a string one. The Google drive-search lane has no `reason` to
-   * branch on, so its remedy text is the only place its next step lives.
-   */
-  readonly serverMessage: string | null;
-  constructor(
-    status: number,
-    message: string,
-    code?: string | null,
-    reason?: string | null,
-    serverMessage?: string | null,
-  ) {
-    super(message);
-    this.name = 'RockhopperApiError';
-    this.status = status;
-    this.code = code ?? null;
-    this.reason = reason ?? null;
-    this.serverMessage = serverMessage ?? null;
-  }
-}
-
-/**
- * Pull a string field out of an error body without ever letting a malformed
- * body become a second failure. A non-JSON body, a JSON array, or a value
- * that is not a string all answer `null` — the caller then falls back to the
- * status, which is the answer it had before this existed.
- */
-function parseErrorField(
-  body: string,
-  field: 'code' | 'reason' | 'message',
-): string | null {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    if (parsed === null || typeof parsed !== 'object') return null;
-    const value = (parsed as Record<string, unknown>)[field];
-    return typeof value === 'string' ? value : null;
-  } catch {
-    return null;
-  }
 }
 
 /** HTTP methods the decision-15 admission treats as agent writes. */
@@ -503,23 +436,19 @@ export class ApiClient {
     if (!response.ok) {
       // KI-225: classify auth rejections (401/403) so they're greppable
       // separately from generic HTTP errors.
-      // Plan 02 ruling 5: 429/503 on a read lane is the backend's "outputs
-      // still producing" answer (SP02 maps the typed not-ready to 429 +
-      // Retry-After). It must NOT reach a formatter as a generic error string —
-      // an assistant reading `Rockhopper API 429: …` has no reliable way to
-      // tell a capacity signal from a real failure, and either way it is not
-      // data. Classified here, at the one place every call passes through.
-      // A coded billing refusal shares the status and is NOT not-ready
-      // (`billing-refusal.ts`): it stays a RockhopperApiError with its code.
+      // Plan 02 ruling 5: a not-ready 429/503 is the backend's "outputs still
+      // producing" answer and must not reach a formatter as an error string.
+      // ENG-10586: only a 429 carrying a not-ready marker is that answer; any
+      // other 429 is a rate limit, and a billing code stays a coded refusal.
+      // The markers and their backend sources are in `rate-limit.ts`.
       const body = await response.text().catch(() => '');
-      const notReady =
-        (response.status === 429 || response.status === 503) &&
-        !isBillingRefusalCode(parseErrorField(body, 'code'));
+      const capacity = classifyCapacityAnswer(response.status, body);
+      const notReady = capacity === 'not_ready';
       const classification =
         response.status === 401 || response.status === 403
           ? 'auth_failed'
-          : notReady
-            ? 'not_ready'
+          : capacity === 'not_ready' || capacity === 'rate_limited'
+            ? capacity
             : 'http_error';
       log.warn(
         {
@@ -549,6 +478,17 @@ export class ApiClient {
           retryAfterSeconds: parseRetryAfterSeconds(response),
           detail: `${response.status} ${response.statusText} at ${pathname}`,
         });
+      }
+      if (capacity === 'rate_limited') {
+        const seconds = parseRetryAfterSeconds(response);
+        throw new RockhopperRateLimitError(
+          seconds,
+          `Rockhopper API 429: ${response.statusText} — rate limited, retry ` +
+            `after ${seconds} s — ${body}`,
+          parseErrorField(body, 'code'),
+          parseErrorField(body, 'reason'),
+          parseErrorField(body, 'message'),
+        );
       }
       throw new RockhopperApiError(
         response.status,
@@ -795,9 +735,9 @@ export class ApiClient {
    *
    * Refusals a caller must tell apart, by `code` on {@link RockhopperApiError}:
    * `NO_DELEGATED_TOKEN` (403 — the user has to connect Microsoft) and
-   * `DRIVE_SEARCH_UNAVAILABLE` (503 — Microsoft could not answer). The 503 and
-   * the 429 throttle both arrive as `ChangeHistoryNotReadyError` from
-   * {@link request}'s shared not-ready classification.
+   * `DRIVE_SEARCH_UNAVAILABLE` (503 — Microsoft could not answer). The 503
+   * arrives as `ChangeHistoryNotReadyError` and the 429 throttle as
+   * {@link RockhopperRateLimitError}, from {@link request}'s classification.
    */
   async searchDriveFiles(params: {
     q?: string;
