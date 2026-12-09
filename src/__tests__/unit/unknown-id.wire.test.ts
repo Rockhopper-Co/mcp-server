@@ -11,9 +11,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { registerTools } from '../../tools/index.js';
-import { createMockMcpServer } from './test-helpers.js';
-import { type Api, type Result, callTool, realClient } from './wire-client.js';
+import { type Api, type Result, callTool } from './wire-client.js';
 
 /** Nest's default guard refusal: what an unknown id gets today. */
 const FORBIDDEN_UNCODED = {
@@ -184,14 +182,15 @@ describe('write tools keep their 403 as a real permission answer', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('approve_review: an uncoded 403 is rendered unchanged', async () => {
-    // Write tools register only under a write scope, which `callTool` does
-    // not pass, so this one is wired by hand over the same real client.
-    const api = realClient({ status: 403, body: FORBIDDEN_UNCODED });
-    const server = createMockMcpServer();
-    registerTools(server as never, api, { scope: 'read-write' });
-    const call = server.registerTool.mock.calls.find((c) => c[0] === 'approve_review');
-    if (!call) throw new Error('approve_review not registered');
-    const out = (await call[2]({ reviewId: 424242 })) as Result;
+    // Write tools register only under a write scope.
+    const out = await callTool(
+      { status: 403, body: FORBIDDEN_UNCODED },
+      'approve_review',
+      { reviewId: 424242 },
+      ['approveReview'],
+      () => {},
+      { scope: 'read-write' },
+    );
     expectReachedApiWith('424242');
     expect(out.isError).toBe(true);
     expect(out.content[0].text.startsWith('Failed to approve: Rockhopper API 403')).toBe(true);

@@ -34,6 +34,12 @@ All notable changes to this project are documented here. Follows
 
 ### Changed
 
+- **A read with a wrong or stale id no longer reads as lost access** (ENG-5904).
+  `get_reviews`, `get_file_versions`, `get_file_comments`, `get_cell_history`,
+  `get_unattributed_changes` and `list_erp_links` answer an uncoded 403 or 404
+  with "It may not exist, or you may not have access", name the status, and
+  point at `list_files`. A 403 or 404 that carries a code, every other status,
+  and the write tools answer as before.
 - **`enroll_file` answers for the Google file an Office file in Drive became**
   (ENG-9660). Rockhopper converts an Excel, Word or PowerPoint file added from
   Google Drive to Google Sheets, Docs or Slides and tracks the converted file.

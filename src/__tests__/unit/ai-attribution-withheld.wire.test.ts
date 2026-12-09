@@ -155,7 +155,9 @@ describe('get_cell_history — withheld AI attribution over the wire', () => {
   it('positive control: a 403 without that code stays the generic failure', async () => {
     const { handler } = wired({ status: 403, body: { statusCode: 403, message: 'Forbidden' } });
     const out = text(await handler(cellArgs));
-    expect(out.startsWith('Failed to get cell history: Rockhopper API 403')).toBe(true);
+    // ENG-5904 — the generic answer to an uncoded 403 is the unknown-id one.
+    expect(out.startsWith('Failed to get cell history: no file, version')).toBe(true);
+    expect(out).toContain('(Rockhopper answered 403)');
     expect(out).not.toContain('PLAN_EXCLUDES_FEATURE');
   });
 
