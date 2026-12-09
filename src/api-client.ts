@@ -76,6 +76,7 @@ import {
   aiAttributionFromHeaders,
   type AiAttribution,
 } from './ai-attribution.js';
+import type { DocsPageResponse, DocsSearchResponse } from './docs-corpus.js';
 
 /** ENG-7243 — opt-in freshness return for the cell-history reads. */
 export interface CellHistoryReadOptions {
@@ -1350,6 +1351,20 @@ export class ApiClient {
       `${erpLinksPath(enrolledFileId)}/links/${link}`,
       { method: 'DELETE' },
     );
+  }
+
+  // --- Published docs (ENG-10649, plan 137 SP06) ---
+  // Backend `docs-corpus.controller.ts`: the public corpus, no tenant data.
+
+  async searchDocs(query: string, limit?: number): Promise<DocsSearchResponse> {
+    const params = new URLSearchParams({ q: query });
+    if (limit !== undefined) params.set('limit', String(limit));
+    return this.request<DocsSearchResponse>(`/docs/search?${params.toString()}`);
+  }
+
+  async getDocPage(id: string): Promise<DocsPageResponse> {
+    const params = new URLSearchParams({ id });
+    return this.request<DocsPageResponse>(`/docs/page?${params.toString()}`);
   }
 
   // --- File metadata update ---

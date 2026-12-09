@@ -202,6 +202,31 @@
     }
   },
   {
+    "name": "get_doc_page",
+    "title": "Get Rockhopper Docs Page",
+    "description": "Read one page of the published Rockhopper documentation, every passage in reading order with the URL to cite. Takes a page id or a passage id exactly as `search_docs` returned it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "A page id, or a passage id from `search_docs`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "get_file_comments",
     "title": "Get File Comments",
     "description": "Get all comments and discussion threads on an enrolled file. Includes cell references, resolution status, and threaded replies.",
@@ -412,6 +437,37 @@
     "inputSchema": {
       "type": "object",
       "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "search_docs",
+    "title": "Search Rockhopper Docs",
+    "description": "Search Rockhopper's published documentation (and its marketing pages) for passages that answer a question about using, setting up or administering Rockhopper. Returns up to 5 passages, best first, each with the URL to cite. Marketing passages are labelled as marketing material. Use `get_doc_page` with a passage id to read the whole page. This searches documentation, not the user's files: use `search_files` for those.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "The question, in words."
+        },
+        "limit": {
+          "description": "At most this many passages; 5 when omitted.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      },
+      "required": [
+        "query"
+      ],
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
     "annotations": {
