@@ -114,7 +114,7 @@ describe('the API client: which 503 is not-ready and which is a service error', 
     });
     const err = await real.searchDriveFiles({ q: 'x' }).catch((e: unknown) => e);
     expectServiceError(err);
-    expect((err as RockhopperApiError).code).toBe('DRIVE_SEARCH_UNAVAILABLE');
+    expect(err instanceof RockhopperApiError ? err.code : null).toBe('DRIVE_SEARCH_UNAVAILABLE');
   });
 });
 

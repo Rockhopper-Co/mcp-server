@@ -11,9 +11,12 @@
  * asking.
  *
  * A 429 is not-ready only when its body carries one of the backend's
- * not-ready markers below; every other 429 is a rate limit. A 503 keeps its
- * old reading: not-ready unless it carries a billing code
- * (`billing-refusal.ts`), which is checked first on either status.
+ * not-ready markers below; every other 429 is a rate limit.
+ *
+ * ENG-10703: the same holds for a 503. The backend answers an uncoded 503
+ * when a provider read fails (`file-handler.service.ts`: file gone, no
+ * app-only token), and that is a service error, never "still producing".
+ * A billing code (`billing-refusal.ts`) is checked first on either status.
  */
 
 import { z } from 'zod';
@@ -24,7 +27,8 @@ import { isBillingRefusalCode } from './billing-refusal.js';
  * Body `reason`s that mean "not ready": every `ParsedOutputNotReadyReason`
  * (backend `common/parsed-output/parsed-output-not-ready.error.ts`, sent by
  * `parsed-output-not-ready-http.exception.ts`), and the live read's
- * `window_admission_busy` (`live-read/live-read.constants.ts`).
+ * `window_admission_busy` and 503 `read_deadline_exceeded`
+ * (`live-read/live-read.constants.ts`).
  */
 const NOT_READY_REASONS: ReadonlySet<string> = new Set([
   'absent',
@@ -37,21 +41,37 @@ const NOT_READY_REASONS: ReadonlySet<string> = new Set([
   'rejected',
   'refused-transient',
   'window_admission_busy',
+  'read_deadline_exceeded',
 ]);
 
-/** Body `code`s that mean "not ready" (`ledger-read-busy.exception.ts`). */
-const NOT_READY_CODES: ReadonlySet<string> = new Set(['ledger_read_busy']);
+/**
+ * Body `code`s that mean "not ready": `ledger-read-busy.exception.ts`,
+ * `parse-admission-saturated-http.exception.ts` (429s);
+ * `service-recovering.exception.ts`, `cell-history-unavailable-http.exception.ts`
+ * (its retry lane) and `live-read-admission.ts` (503s).
+ */
+const NOT_READY_CODES: ReadonlySet<string> = new Set([
+  'ledger_read_busy',
+  'PARSE_ADMISSION_SATURATED',
+  'SERVICE_RECOVERING',
+  'CELL_HISTORY_TEMPORARILY_UNAVAILABLE',
+  'live_window_admission_busy',
+]);
 
 /**
- * `parse-admission-saturated-http.exception.ts` sends no `code` and no
- * `reason`, so its message is the only marker it carries. Matched whole.
+ * An older backend's parse-admission-saturated 429 carries no `code`, so its
+ * message is the only marker it carries. Matched whole.
  */
 const PARSE_ADMISSION_SATURATED_MESSAGE =
   'The server is at capacity for large-workbook comparisons right now. ' +
   'Please retry shortly.';
 
 /** How a 429 or 503 is answered; other statuses are not classified here. */
-type CapacityAnswer = 'billing_refusal' | 'not_ready' | 'rate_limited';
+type CapacityAnswer =
+  | 'billing_refusal'
+  | 'not_ready'
+  | 'rate_limited'
+  | 'service_error';
 
 const ErrorBodySchema = z.object({
   code: z.unknown().optional(),
@@ -104,8 +124,8 @@ export function classifyCapacityAnswer(
   if (status !== 429 && status !== 503) return null;
   const fields = errorBodyFields(body);
   if (isBillingRefusalCode(fields.code)) return 'billing_refusal';
-  if (status === 503 || hasNotReadyMarker(fields)) return 'not_ready';
-  return 'rate_limited';
+  if (hasNotReadyMarker(fields)) return 'not_ready';
+  return status === 503 ? 'service_error' : 'rate_limited';
 }
 
 /** The `name` of the API client's rate-limit error. */

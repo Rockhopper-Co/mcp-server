@@ -438,8 +438,8 @@ export class ApiClient {
       // separately from generic HTTP errors.
       // Plan 02 ruling 5: a not-ready 429/503 is the backend's "outputs still
       // producing" answer and must not reach a formatter as an error string.
-      // ENG-10586: only a 429 carrying a not-ready marker is that answer; any
-      // other 429 is a rate limit, and a billing code stays a coded refusal.
+      // ENG-10586/ENG-10703: only a 429/503 with a not-ready marker is; other
+      // 429s rate-limit, other 503s are service errors, billing codes refusals.
       // The markers and their backend sources are in `rate-limit.ts`.
       const body = await response.text().catch(() => '');
       const capacity = classifyCapacityAnswer(response.status, body);
@@ -447,7 +447,7 @@ export class ApiClient {
       const classification =
         response.status === 401 || response.status === 403
           ? 'auth_failed'
-          : capacity === 'not_ready' || capacity === 'rate_limited'
+          : capacity !== null && capacity !== 'billing_refusal'
             ? capacity
             : 'http_error';
       log.warn(
@@ -736,7 +736,7 @@ export class ApiClient {
    * Refusals a caller must tell apart, by `code` on {@link RockhopperApiError}:
    * `NO_DELEGATED_TOKEN` (403 — the user has to connect Microsoft) and
    * `DRIVE_SEARCH_UNAVAILABLE` (503 — Microsoft could not answer). The 503
-   * arrives as `ChangeHistoryNotReadyError` and the 429 throttle as
+   * arrives as a coded service error (ENG-10703) and the 429 throttle as
    * {@link RockhopperRateLimitError}, from {@link request}'s classification.
    */
   async searchDriveFiles(params: {
