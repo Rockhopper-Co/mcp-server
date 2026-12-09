@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import globals from "globals";
 import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
+import vitest from "@vitest/eslint-plugin";
 
 export default tseslint.config(
   // ENG-10145 — `tools/findings-baseline/` and `tools/quality-gates/` are
@@ -97,5 +98,31 @@ export default tseslint.config(
   {
     files: ["src/cli.ts"],
     rules: { "no-console": "off" },
+  },
+  // Test files are linted for the faults a linter can see. The glob is the
+  // `include` of `vitest.config.ts` (`src/**/*.{test,spec}.{ts,tsx}`), less
+  // `.tsx`: there are no `.tsx` files, and no block above parses one. Every
+  // file it matches is also in the first block, whose `parserOptions.project`
+  // reads `tsconfig.json` (`include: ["src/**/*"]`), so
+  // `no-floating-promises` has a program to read.
+  //
+  // Each rule is counted first, at `warn`, and never enters through
+  // `eslint-suppressions.json`.
+  //
+  // `valid-expect` `maxArgs: 2` because Vitest's `expect(actual, message)` is
+  // a valid two-argument form; the plugin's default of 1 would report it.
+  // `expect-expect` counts a call to `expect` or any `expect…` helper as an
+  // assertion. `assert…` is left out on purpose: the `assert…` functions in
+  // `src/` are production guards, not test assertions.
+  {
+    files: ["src/**/*.{test,spec}.ts"],
+    plugins: { vitest },
+    rules: {
+      "vitest/valid-expect": ["warn", { alwaysAwait: true, maxArgs: 2 }],
+      "vitest/no-conditional-expect": "warn",
+      "vitest/no-focused-tests": "warn",
+      "vitest/expect-expect": ["warn", { assertFunctionNames: ["expect", "expect*", "expect.*"] }],
+      "@typescript-eslint/no-floating-promises": "warn",
+    },
   },
 );

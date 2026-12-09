@@ -1,144 +1,105 @@
-name: PR build and lint
+name: pr build lint
 
-# ENG-7607 — a pull request into `dev` runs ONLY this cheap job (lint,
-# typecheck, build), so it can merge as soon as it builds and lints.
+# Throwaway, on this branch only; never merges. Replaces the pull-request
+# build-and-lint check with one question: how many hits does each new
+# test-file lint rule have, and where. The rules sit at `warn` in
+# eslint.config.js on this branch, so they are counted first and fixed before
+# any becomes an error.
 #
-# WHY. The full suites (`ci.yml` unit + in-process/stdio e2e, `coverage.yml`,
-# `postman-drift.yml`) are expensive, and several sessions edit this repository
-# at once, so every re-run on every feature pull request multiplies the cost.
-# The big suites run where a pull request sits and someone waits: the
-# `epic/**` -> `dev` pull request (gate 2, in ci.yml and the other gate
-# workflows), `dev` -> `staging` and `staging` -> `main`. An `epic/**` pull
-# request into `dev` is treated like an elevation: unit pull requests merge into
-# the epic once they build and lint, the full suite runs on the epic -> `dev`
-# pull request, and `dev` is merged into the epic continually.
+# @vitest/eslint-plugin is not in package-lock.json, and the lockfile is not
+# hand-edited, so this job adds it with the npm that setup-node ships for
+# .nvmrc and uploads the resulting package.json, package-lock.json and their
+# diff as the `test-lint-lockfile` artifact. That lockfile is the one a later
+# pull request commits.
 #
-# WHAT RUNS HERE. Any head into `dev`, with the default event types. There is no
-# job-level `if:`, so the check never shows SKIPPED. On an `epic/**` -> `dev`
-# pull request it runs alongside the full suite; that overlap costs seconds.
-# `runs-on` stays GitHub-hosted. The `epic/**` pull-request gate
-# (`epic-branch.yml`), publishing and the gate workflows are unchanged.
+# eslint-suppressions.json (the baseline that only shrinks) is not touched: the
+# count script uses the ESLint API with no suppression flags, and the last step
+# fails if the file changed or a seed file appeared.
 #
-# ENG-10145 — PLAN 131 (static quality gates) RULING Q1: the new code-quality
-# checks (sonarjs, `no-console` and `no-empty` with eslint-suppressions.json,
-# Knip, type-coverage, one TypeScript copy) and ENG-10146's workflow lint
-# (actionlint and zizmor) join the cheap `build-lint` job below, through `npm run lint` (tools/lint-gate.mjs), on every pull request
-# into `dev`; epic-branch.yml `verify` carries them for pull requests into
-# `epic/**`. Each is compared with its own base branch. They never join a
-# full-suite job. The trigger below is unchanged, and so is `runs-on`: this
-# repository is public, so it stays on GitHub-hosted runners.
+# Dispatch only.
 on:
-  pull_request:
-    branches: [dev]
   workflow_dispatch:
 
-# Keyed on the pull request number, so a run collides only with its own
-# re-triggers (ENG-3439).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  build-lint:
-    name: Lint, typecheck, build
+  test-lint-count:
+    name: Count test-lint rule hits
     runs-on: ubuntu-latest
-    # ENG-10151: `permissions` replaces the workflow block for this job, so it restates what that block grants and adds
-    # `pull-requests: write` for the reviewdog comments. REVIEWDOG_FINDINGS_DIR is where the gates save their findings.
-    permissions:
-      contents: read
-      pull-requests: write
-    env:
-      REVIEWDOG_FINDINGS_DIR: /tmp/reviewdog-findings-${{ github.run_id }}-${{ github.run_attempt }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          # ENG-10145 — plan 131's gates in `npm run lint` read each baseline at
-          # the merge base of `origin/$GITHUB_BASE_REF` and HEAD
-          # (tools/quality-gates/base.mjs) to refuse a pull request that loosens
-          # it; at depth 1 neither is in the clone and every gate fails with
-          # reason=gate-error rather than skip the comparison.
-          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
 
-      - run: npm ci --no-audit --no-fund
-      - run: npm run lint
-      # ENG-10151 — plan 131 (static quality gates) SP11, under ruling Q1 like the gates above: reviewdog turns
-      # the findings those gates saved (tools/reviewdog/save.mjs; ESLint, ast-grep and Knip) into inline comments
-      # on the lines this pull request ADDED, never on a line it left alone. It is advice and never a gate: both
-      # steps are continue-on-error and reviewdog runs with `-fail-level=none`. Skipped for a fork pull request
-      # (its token cannot write), a Dependabot one, a dispatch and any base but `dev` or `epic/**` (an
-      # elevation diff is not reviewed line by line). Pinned by commit; the action installs reviewdog v0.21.3.
-      - name: Set up reviewdog
-        if: ${{ !cancelled() && github.event_name == 'pull_request'
-          && github.event.pull_request.head.repo.full_name == github.repository
-          && github.actor != 'dependabot[bot]'
-          && (github.base_ref == 'dev' || startsWith(github.base_ref, 'epic/')) }}
-        continue-on-error: true
-        uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
-        with:
-          reviewdog_version: v0.21.3
+      - name: Install dependencies (strict)
+        run: npm ci --no-audit --no-fund
 
-      - name: Comment findings on added lines (reviewdog)
-        if: ${{ !cancelled() && github.event_name == 'pull_request'
-          && github.event.pull_request.head.repo.full_name == github.repository
-          && github.actor != 'dependabot[bot]'
-          && (github.base_ref == 'dev' || startsWith(github.base_ref, 'epic/')) }}
-        continue-on-error: true
-        env:
-          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+      - name: Add @vitest/eslint-plugin and record the lockfile change
+        shell: bash
         run: |
-          node tools/reviewdog/rdjsonl.mjs "$REVIEWDOG_FINDINGS_DIR" | reviewdog -f=rdjsonl -name=static-analysis -reporter=github-pr-review -filter-mode=added -fail-level=none
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/test-lint-lockfile"
+          {
+            echo "VERSIONS node $(node --version) npm $(npm --version)"
+            libc_before=$(grep -c '"libc"' package-lock.json || true)
+            npm install --save-dev --no-audit --no-fund "@vitest/eslint-plugin@^1.6.28"
+            libc_after=$(grep -c '"libc"' package-lock.json || true)
+            echo "LOCKFILE libc_lines before=${libc_before} after=${libc_after}"
+            git diff --stat -- package.json package-lock.json
+            npm ls @vitest/eslint-plugin @typescript-eslint/utils eslint typescript || true
+          } 2>&1 | tee "$RUNNER_TEMP/test-lint-install.log"
+          git diff -- package.json package-lock.json > "$RUNNER_TEMP/test-lint-lockfile/lockfile.diff"
+          cp package.json package-lock.json "$RUNNER_TEMP/test-lint-lockfile/"
+          cp "$RUNNER_TEMP/test-lint-install.log" "$RUNNER_TEMP/test-lint-lockfile/install.log"
 
-      # ENG-10145 — plan 131 DESIGN D1: baselines are seeded in CI, never on a
-      # laptop. A gate with no committed baseline writes one of these and fails
-      # with VERDICT=NO_BASELINE; the seeds are downloaded from `plan131-seeds`
-      # and each is committed under the name its gate printed. `failure()`
-      # because a seeding run is a red run; placed straight after `npm run lint` so a
-      # later step's failure does not fire them (an earlier one does, and they
-      # print `SEEDS found=0/6`). Every seed has a name no committed baseline
-      # uses, so once all of them are committed these paths match nothing. `lint`
-      # runs every gate to completion (tools/lint-gate.mjs), so one red gate
-      # does not stop the others writing their seeds.
-      #
-      # upload-artifact uploads whatever subset exists and roots the artifact at
-      # the deepest common directory, so a missing seed would shift the others'
-      # paths without a word. This step names each one. SP05's seeding run printed
-      # `SEEDS found=3/3` when the list held three; with those committed, the
-      # workflow-lint seeding run (ENG-10146) prints `SEEDS found=2/5`.
-      # The ast-grep rule pack (ENG-10149) adds a sixth: findings-baseline-ast-grep.json.
-      - name: List plan 131 baseline seeds
-        if: ${{ failure() }}
-        run: |
-          found=0
-          for seed in eslint-suppressions.seed.json tools/findings-baseline/findings-baseline-knip.json tools/type-coverage-baseline.seed.json tools/findings-baseline/findings-baseline-actionlint.json tools/findings-baseline/findings-baseline-zizmor.json tools/findings-baseline/findings-baseline-ast-grep.json; do
-            if [ -s "$seed" ]; then found=$((found + 1)); echo "SEED $seed PRESENT $(wc -c < "$seed") bytes"; else echo "SEED $seed ABSENT"; fi
-          done
-          echo "SEEDS found=$found/6"
-      - name: Upload plan 131 baseline seeds
-        if: ${{ failure() }}
+      - name: Upload the lockfile change
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: plan131-seeds
-          # package.json is always present, so the artifact is always rooted
-          # at the repository root and each seed keeps its own path.
-          path: |
-            package.json
-            eslint-suppressions.seed.json
-            tools/findings-baseline/findings-baseline-knip.json
-            tools/type-coverage-baseline.seed.json
-            tools/findings-baseline/findings-baseline-actionlint.json
-            tools/findings-baseline/findings-baseline-zizmor.json
-            tools/findings-baseline/findings-baseline-ast-grep.json
-          if-no-files-found: ignore
-      # `tsc --noEmit` covers src/__tests__ too, so spec files are type-checked.
-      - run: npm run typecheck
-      - run: npm run build
+          name: test-lint-lockfile
+          path: ${{ runner.temp }}/test-lint-lockfile
+
+      - name: Count each rule's hits on the test files
+        shell: bash
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          node .github/test-lint-count.mjs 2>&1 | tee "$RUNNER_TEMP/test-lint-count.log"
+
+      - name: Suppression baseline untouched
+        if: always()
+        shell: bash
+        run: |
+          changed=0
+          git diff --quiet -- eslint-suppressions.json || changed=1
+          seed=0
+          [ -e eslint-suppressions.seed.json ] && seed=1
+          echo "SUPPRESSIONS changed=${changed} seed_present=${seed}" | tee -a "$RUNNER_TEMP/test-lint-count.log"
+          [ "$changed" = 0 ] && [ "$seed" = 0 ]
+
+      - name: Counts, summary lines
+        if: always()
+        shell: bash
+        run: |
+          grep -hE '^(VERSIONS|LOCKFILE)' "$RUNNER_TEMP/test-lint-install.log" || echo "NO INSTALL OUTPUT (the install step did not run)"
+          grep -E '^(CONFIG|LINTED|COUNT|FATAL|NOTE|SUPPRESSIONS|TEST_LINT_COUNT)' "$RUNNER_TEMP/test-lint-count.log" || echo "NO COUNT OUTPUT (the count step did not run)"
+
+      - name: Upload the count log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-lint-count
+          path: ${{ runner.temp }}/test-lint-count.log
+          if-no-files-found: warn
