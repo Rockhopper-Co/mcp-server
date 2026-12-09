@@ -31,6 +31,9 @@ const UNREADABLE_BODY = {
   code: 'billing_unreadable',
 };
 
+/** ENG-10703: an uncoded 503 is a service error, so the not-ready control is coded. */
+const RECOVERING_BODY = { statusCode: 503, code: 'SERVICE_RECOVERING', retryAfterSeconds: 30 };
+
 const payloadOf = (text: string) => JSON.parse(text.slice(text.lastIndexOf('{')));
 
 const cellArgs = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
@@ -83,8 +86,8 @@ const ARMS: Array<{
 describe('the API client: a 429/503 is not-ready unless it carries a billing code', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('positive control: a 503 with no code is still not-ready (still_producing)', async () => {
-    const real = realClient({ status: 503, body: 'upstream busy' });
+  it('positive control: a not-ready 503 (SERVICE_RECOVERING) is still not-ready (still_producing)', async () => {
+    const real = realClient({ status: 503, body: RECOVERING_BODY });
     const err = await real.getCellHistory('file-1', 'Sheet1', 'A1').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ChangeHistoryNotReadyError);
     expect((err as ChangeHistoryNotReadyError).reason).toBe('still_producing');
@@ -131,9 +134,9 @@ describe('the API client: a 429/503 is not-ready unless it carries a billing cod
     expect((err as RockhopperApiError).code).toBe('billing_unreadable');
   });
 
-  it('the fold freshness probe: a plain 503 is updating, a billing 503 is the refusal', async () => {
-    // Positive control under the same probe: an uncoded 503 still reads as updating.
-    const plain = await foldFreshness(realClient({ status: 503, body: 'upstream busy' }), 'file-1');
+  it('the fold freshness probe: a not-ready 503 is updating, a billing 503 is the refusal', async () => {
+    // Positive control under the same probe: a not-ready 503 still reads as updating.
+    const plain = await foldFreshness(realClient({ status: 503, body: RECOVERING_BODY }), 'file-1');
     expect(plain.state).toBe('updating');
     const err = await foldFreshness(realClient({ status: 503, body: UNREADABLE_BODY }), 'file-1').catch(
       (e: unknown) => e,
@@ -156,9 +159,9 @@ describe('change-history tools render billing_unreadable by its code', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   for (const arm of ARMS) {
-    it(`positive control: ${arm.label} answers a plain 503 as not-ready`, async () => {
+    it(`positive control: ${arm.label} answers a not-ready 503 as not-ready`, async () => {
       const out = await callTool(
-        { status: 503, body: 'upstream busy' },
+        { status: 503, body: RECOVERING_BODY },
         arm.name,
         arm.args,
         arm.methods,
