@@ -14,7 +14,8 @@ on:
   # staging gate is the one this round existed to add: what sits behind it is
   # manual QA time.
   #
-  # The trigger names all three bases; the job-level `if:` below sorts out the
+  # The trigger names all three bases (plus `epic/**`, see the fifth-gate note
+  # below, whose run the job skips today); the job-level `if:` below sorts out the
   # `dev` one — a dev-base pull request runs only when its head is an `epic/**`
   # branch. Every other dev-base pull request posts a SKIPPED check and spends
   # zero runner minutes. David accepted that visible skip in place of a manual
@@ -113,6 +114,9 @@ on:
   # `github.base_ref != 'dev' || ...`, is already true for any `epic/**` base,
   # so the run fires unconditionally once the trigger admits it. Gates 1-4 are
   # unchanged — see docs/conventions/ci-gate-topology.md in knowledge-base.
+  # NO LONGER SO: the ready-branch rewrite of the job `if:` (next note) admits
+  # no `epic/**` base, so a pull request into `epic/**` still creates a run here
+  # and the job skips. The cheap check for that hop is epic-branch.yml.
   # ENG-7608 (2026-10-18) — FULL SUITES WAIT UNTIL THE BRANCH IS READY. Test
   # suites run on CI only once all code is complete on a branch and its pull
   # request is being readied to merge into `dev`, never on every push. Every
