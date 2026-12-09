@@ -16,6 +16,8 @@ export interface EnrolledFilesQuery {
   matchIn?: 'name' | 'comments' | 'versions' | 'all';
   /** The `X-Next-Cursor` of the previous page, passed back unchanged. */
   cursor?: string;
+  /** Page size; the backend refuses above 500 (`MAX_ENROLLED_FILES_PAGE_SIZE`). */
+  limit?: number;
 }
 
 export interface EnrolledFilesPage {
@@ -30,6 +32,7 @@ export function enrolledFilesPath(params?: EnrolledFilesQuery): string {
   if (params?.search) query.set('search', params.search);
   if (params?.matchIn) query.set('matchIn', params.matchIn);
   if (params?.cursor) query.set('cursor', params.cursor);
+  if (params?.limit) query.set('limit', String(params.limit));
   const qs = query.toString();
   return qs ? `/enrolled-files?${qs}` : '/enrolled-files';
 }
