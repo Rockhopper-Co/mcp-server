@@ -24,16 +24,20 @@ interface Offence {
   shape: string;
 }
 
+const isRecord = (node: unknown): node is Record<string, unknown> =>
+  node !== null && typeof node === 'object';
+
 /** Every Copilot-breaking shape in one schema, plus how many nodes were read. */
 function findOffences(schema: unknown): { offences: Offence[]; nodes: number } {
   const offences: Offence[] = [];
   let nodes = 0;
   const walk = (node: unknown, path: string): void => {
     if (Array.isArray(node)) {
-      node.forEach((child, i) => walk(child, `${path}[${i}]`));
+      const children: readonly unknown[] = node;
+      children.forEach((child, i) => walk(child, `${path}[${i}]`));
       return;
     }
-    if (node === null || typeof node !== 'object') return;
+    if (!isRecord(node)) return;
     nodes += 1;
     for (const [key, value] of Object.entries(node)) {
       const at = `${path}.${key}`;

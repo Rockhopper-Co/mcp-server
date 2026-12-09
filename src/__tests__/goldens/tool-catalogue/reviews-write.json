@@ -126,7 +126,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": 1,
                 "maximum": 9007199254740991
               },
               {
