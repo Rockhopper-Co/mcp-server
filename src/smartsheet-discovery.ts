@@ -50,7 +50,7 @@ export const SMARTSHEET_ORG_CONNECTOR_TEXT =
 export async function enrolledSheetIds(
   api: ApiClient,
 ): Promise<Map<string, string>> {
-  const files = await api.listEnrolledFiles();
+  const { files } = await api.listEnrolledFiles();
   return new Map(
     files
       .filter((f) => f.fileType === SMARTSHEET_FILE_TYPE)

@@ -144,7 +144,7 @@
       "count": 1
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/super-linear-regex": {
       "count": 1

@@ -343,12 +343,16 @@
   {
     "name": "list_files",
     "title": "List Enrolled Files",
-    "description": "List the files the user tracks in Rockhopper — Excel workbooks and Google Sheets alike. Optionally filter by search term matching file names. This list is scoped to this ONE person and is not everything the team tracks: files this person has archived are excluded from it, and so are files nobody has added to Rockhopper yet. An archived file is still enrolled, still tracked, and still visible to teammates — archive only hides it from this person's own list, and it is restored from the archived list in the Rockhopper web app. There is no archive or restore tool here. Never report a file as missing, deleted or un-enrolled on the strength of its absence from this list.",
+    "description": "List the files the user tracks in Rockhopper — Excel workbooks and Google Sheets alike. Optionally filter by search term matching file names. Results are PAGED, at most 100 files per call: a response that ends with a cursor has more files past it. This list is scoped to this ONE person and is not everything the team tracks: files this person has archived are excluded from it, and so are files nobody has added to Rockhopper yet. An archived file is still enrolled, still tracked, and still visible to teammates — archive only hides it from this person's own list, and it is restored from the archived list in the Rockhopper web app. There is no archive or restore tool here. Never report a file as missing, deleted or un-enrolled on the strength of its absence from this list.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "search": {
           "description": "Search term to filter file names",
+          "type": "string"
+        },
+        "cursor": {
+          "description": "Cursor from the previous response's more-files line, passed back unchanged to read the next page. Omit for the first page.",
           "type": "string"
         }
       },
@@ -476,7 +480,7 @@
   {
     "name": "search_files",
     "title": "Search Files",
-    "description": "Search enrolled files by name (default), comment text, version descriptions, or all of the above. Returns matching files with their metadata including uncommitted change status. Only files ALREADY added to Rockhopper are searched, and matching is by name substring — so a file that does not appear here is very likely one that has never been added, not one that does not exist. When nothing matches, or when the match does not look like the file the user described, call `search_drive_files` — it looks across the user's OneDrive and SharePoint, or their Google Drive, including files Rockhopper has never seen. Confirm the pick with the user there, then `enroll_file`. A file this person ARCHIVED is also absent from these results: archive is a per-person hide, the file is still enrolled and still visible to teammates, and it is restored from the archived list in the Rockhopper web app. No tool here archives or restores.",
+    "description": "Search enrolled files by name (default), comment text, version descriptions, or all of the above. Returns matching files with their metadata including uncommitted change status. Results are PAGED, at most 100 files per call: a response that ends with a cursor has more files past it. Only files ALREADY added to Rockhopper are searched, and matching is by name substring — so a file that does not appear here is very likely one that has never been added, not one that does not exist. When nothing matches, or when the match does not look like the file the user described, call `search_drive_files` — it looks across the user's OneDrive and SharePoint, or their Google Drive, including files Rockhopper has never seen. Confirm the pick with the user there, then `enroll_file`. A file this person ARCHIVED is also absent from these results: archive is a per-person hide, the file is still enrolled and still visible to teammates, and it is restored from the archived list in the Rockhopper web app. No tool here archives or restores.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -493,6 +497,10 @@
             "versions",
             "all"
           ]
+        },
+        "cursor": {
+          "description": "Cursor from the previous response's more-files line, passed back unchanged to read the next page. Omit for the first page.",
+          "type": "string"
         }
       },
       "required": [

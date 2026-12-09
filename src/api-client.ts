@@ -81,6 +81,9 @@ import {
   aiAttributionFromHeaders,
   type AiAttribution,
 } from './ai-attribution.js';
+import {
+  enrolledFilesPage, enrolledFilesPath, type EnrolledFilesPage, type EnrolledFilesQuery,
+} from './enrolled-files-page.js';
 
 export { RockhopperApiError };
 
@@ -649,17 +652,13 @@ export class ApiClient {
 
   // --- Enrolled Files ---
 
-  async listEnrolledFiles(params?: {
-    search?: string;
-    matchIn?: 'name' | 'comments' | 'versions' | 'all';
-  }): Promise<EnrolledFile[]> {
-    const query = new URLSearchParams();
-    if (params?.search) query.set('search', params.search);
-    if (params?.matchIn) query.set('matchIn', params.matchIn);
-    const qs = query.toString();
-    return this.request<EnrolledFile[]>(
-      `/enrolled-files${qs ? `?${qs}` : ''}`,
+  /** ENG-5868 — ONE page; the next is in the headers (`enrolled-files-page.ts`). */
+  async listEnrolledFiles(params?: EnrolledFilesQuery): Promise<EnrolledFilesPage> {
+    let headers: Parameters<typeof enrolledFilesPage>[1];
+    const files = await this.request<EnrolledFile[]>(
+      enrolledFilesPath(params), undefined, undefined, (h) => { headers = h; },
     );
+    return enrolledFilesPage(files, headers);
   }
 
   async getEnrolledFile(fileMsId: string): Promise<EnrolledFile> {

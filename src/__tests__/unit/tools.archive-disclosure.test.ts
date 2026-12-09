@@ -75,14 +75,14 @@ describe('ENG-3402 — archive exclusion is disclosed to the model', () => {
   describe('list_files empty answer', () => {
     it('does not answer a bare negative', async () => {
       const api = createMockApiClient();
-      api.listEnrolledFiles.mockResolvedValue([]);
+      api.listEnrolledFiles.mockResolvedValue({ files: [], hasMore: false, nextCursor: null });
       const result = await handlerFor('list_files', api)({});
       expect(result.content[0].text).not.toBe('No enrolled files found.');
     });
 
     it('names archive as a reason a file the user expects is absent', async () => {
       const api = createMockApiClient();
-      api.listEnrolledFiles.mockResolvedValue([]);
+      api.listEnrolledFiles.mockResolvedValue({ files: [], hasMore: false, nextCursor: null });
       const result = await handlerFor('list_files', api)({});
       expect(result.content[0].text).toMatch(/archiv/i);
       expect(result.content[0].text).toMatch(/web app/i);
@@ -90,14 +90,14 @@ describe('ENG-3402 — archive exclusion is disclosed to the model', () => {
 
     it('still names the never-added case and its next step', async () => {
       const api = createMockApiClient();
-      api.listEnrolledFiles.mockResolvedValue([]);
+      api.listEnrolledFiles.mockResolvedValue({ files: [], hasMore: false, nextCursor: null });
       const result = await handlerFor('list_files', api)({});
       expect(result.content[0].text).toMatch(/list_unenrolled_files|search_drive_files/);
     });
 
     it('quotes the search term back when one was given', async () => {
       const api = createMockApiClient();
-      api.listEnrolledFiles.mockResolvedValue([]);
+      api.listEnrolledFiles.mockResolvedValue({ files: [], hasMore: false, nextCursor: null });
       const result = await handlerFor('list_files', api)({ search: 'Becklar' });
       expect(result.content[0].text).toContain('Becklar');
       expect(result.content[0].text).toMatch(/archiv/i);
@@ -118,7 +118,7 @@ describe('ENG-3402 — archive exclusion is disclosed to the model', () => {
 
     it('names archive alongside never-added when nothing matches', async () => {
       const api = createMockApiClient();
-      api.listEnrolledFiles.mockResolvedValue([]);
+      api.listEnrolledFiles.mockResolvedValue({ files: [], hasMore: false, nextCursor: null });
       const result = await handlerFor('search_files', api)({ query: 'Becklar' });
       expect(result.content[0].text).toMatch(/archiv/i);
       // ENG-2200's existing next step must survive the edit.
