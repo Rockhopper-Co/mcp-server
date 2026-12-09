@@ -13,7 +13,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiClient, RockhopperApiError } from '../../api-client.js';
+import { RockhopperApiError } from '../../api-client.js';
 import { billingRefusalCodeOf } from '../../billing-refusal.js';
 import { foldFreshness } from '../../ledger-freshness.js';
 import {
@@ -22,8 +22,7 @@ import {
   assertChangeHistoryComplete,
   isNotReady,
 } from '../../not-ready.js';
-import { registerTools } from '../../tools/index.js';
-import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
+import { type Api, type Wire, callTool, realClient } from './wire-client.js';
 
 /** `@nestjs/throttler`'s stock answer: the PAT and per-user throttlers. */
 const THROTTLER_BODY = {
@@ -105,61 +104,16 @@ const RATE_LIMIT_429_BODIES: Array<{ label: string; body: unknown }> = [
   },
 ];
 
-type Wire = { status: number; body: unknown; headers?: Record<string, string> };
-type Api = ReturnType<typeof createMockApiClient>;
-type Result = { content: Array<{ type: string; text: string }>; isError?: boolean };
-
-/** Stubs fetch to answer every request with `wire`; returns a real client. */
-function realClient(wire: Wire): ApiClient {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        ok: false,
-        status: wire.status,
-        statusText: wire.status === 429 ? 'Too Many Requests' : 'Service Unavailable',
-        headers: new Headers(wire.headers ?? {}),
-        json: () => Promise.resolve(wire.body),
-        text: () =>
-          Promise.resolve(typeof wire.body === 'string' ? wire.body : JSON.stringify(wire.body)),
-      }),
-    ),
-  );
-  return new ApiClient({ baseUrl: 'https://api.test', token: 't' });
-}
-
 const throttled: Wire = { status: 429, body: THROTTLER_BODY, headers: { 'Retry-After': '30' } };
-
-/** A tool whose listed api methods go through the real client over `wire`. */
-async function callTool(
-  wire: Wire,
-  name: string,
-  args: Record<string, unknown>,
-  methods: ReadonlyArray<keyof Api>,
-): Promise<Result> {
-  const real = realClient(wire) as unknown as Record<string, (...a: unknown[]) => unknown>;
-  const api = createMockApiClient();
-  for (const m of methods) {
-    (api[m] as ReturnType<typeof vi.fn>).mockImplementation((...a: unknown[]) =>
-      real[m as string](...a),
-    );
-  }
-  const server = createMockMcpServer();
-  registerTools(server as never, api as never);
-  const call = server.registerTool.mock.calls.find((c) => c[0] === name);
-  if (!call) throw new Error(`tool ${name} not registered`);
-  return (await call[2](args)) as Result;
-}
 
 /** The rate-limit answer, pinned by what makes it one, not by "it threw". */
 function expectRateLimit(err: unknown, retryAfterSeconds: number): void {
   expect(isNotReady(err)).toBe(false);
-  expect(err).toBeInstanceOf(RockhopperApiError);
-  const api = err as RockhopperApiError & { retryAfterSeconds?: unknown };
-  expect(api.name).toBe('RockhopperRateLimitError');
-  expect(api.status).toBe(429);
-  expect(api.retryAfterSeconds).toBe(retryAfterSeconds);
-  expect(api.message).toContain('rate limited');
+  if (!(err instanceof RockhopperApiError)) throw new Error(`not an API error: ${String(err)}`);
+  expect(err.name).toBe('RockhopperRateLimitError');
+  expect(err.status).toBe(429);
+  expect('retryAfterSeconds' in err ? err.retryAfterSeconds : null).toBe(retryAfterSeconds);
+  expect(err.message).toContain('rate limited');
 }
 
 describe('the API client: which 429 is not-ready and which is a rate limit', () => {
@@ -169,9 +123,9 @@ describe('the API client: which 429 is not-ready and which is a rate limit', () 
     it(`positive control: ${label} is still not-ready (still_producing)`, async () => {
       const real = realClient({ status: 429, body, headers: { 'Retry-After': '7' } });
       const err = await real.getCellHistory('file-1', 'Sheet1', 'A1').catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(ChangeHistoryNotReadyError);
-      expect((err as ChangeHistoryNotReadyError).reason).toBe('still_producing');
-      expect((err as ChangeHistoryNotReadyError).retryAfterSeconds).toBe(7);
+      if (!(err instanceof ChangeHistoryNotReadyError)) throw new Error(`not not-ready: ${String(err)}`);
+      expect(err.reason).toBe('still_producing');
+      expect(err.retryAfterSeconds).toBe(7);
     });
   }
 
@@ -182,14 +136,14 @@ describe('the API client: which 429 is not-ready and which is a rate limit', () 
     });
     const err = await real.getCellHistory('file-1', 'Sheet1', 'A1').catch((e: unknown) => e);
     expect(isNotReady(err)).toBe(false);
-    expect((err as { name?: unknown }).name).toBe('RockhopperApiError');
+    expect(err instanceof Error ? err.name : null).toBe('RockhopperApiError');
     expect(billingRefusalCodeOf(err)).toBe('billing_unreadable');
   });
 
   it('control: a billing code on a 429 stays the coded refusal, not a rate limit', async () => {
     const real = realClient({ status: 429, body: { statusCode: 429, code: 'billing_unreadable' } });
     const err = await real.getCellHistory('file-1', 'Sheet1', 'A1').catch((e: unknown) => e);
-    expect((err as { name?: unknown }).name).toBe('RockhopperApiError');
+    expect(err instanceof Error ? err.name : null).toBe('RockhopperApiError');
     expect(billingRefusalCodeOf(err)).toBe('billing_unreadable');
   });
 

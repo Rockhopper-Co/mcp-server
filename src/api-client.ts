@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { ZodType } from 'zod';
-import { isBillingRefusalCode } from './billing-refusal.js';
+import { RATE_LIMIT_ERROR_NAME, classifyCapacityAnswer } from './rate-limit.js';
 import { getCorrelationId, getToolName } from './correlation.js';
 import { log } from './logger.js';
 import {
@@ -197,6 +197,25 @@ export class RockhopperApiError extends Error {
     this.code = code ?? null;
     this.reason = reason ?? null;
     this.serverMessage = serverMessage ?? null;
+  }
+}
+
+/**
+ * ENG-10586 — a 429 that carries no not-ready marker (`rate-limit.ts`): the
+ * caller is being rate limited, which is never "still producing".
+ */
+class RockhopperRateLimitError extends RockhopperApiError {
+  readonly retryAfterSeconds: number;
+  constructor(
+    retryAfterSeconds: number,
+    message: string,
+    code: string | null,
+    reason: string | null,
+    serverMessage: string | null,
+  ) {
+    super(429, message, code, reason, serverMessage);
+    this.name = RATE_LIMIT_ERROR_NAME;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -503,23 +522,19 @@ export class ApiClient {
     if (!response.ok) {
       // KI-225: classify auth rejections (401/403) so they're greppable
       // separately from generic HTTP errors.
-      // Plan 02 ruling 5: 429/503 on a read lane is the backend's "outputs
-      // still producing" answer (SP02 maps the typed not-ready to 429 +
-      // Retry-After). It must NOT reach a formatter as a generic error string —
-      // an assistant reading `Rockhopper API 429: …` has no reliable way to
-      // tell a capacity signal from a real failure, and either way it is not
-      // data. Classified here, at the one place every call passes through.
-      // A coded billing refusal shares the status and is NOT not-ready
-      // (`billing-refusal.ts`): it stays a RockhopperApiError with its code.
+      // Plan 02 ruling 5: a not-ready 429/503 is the backend's "outputs still
+      // producing" answer and must not reach a formatter as an error string.
+      // ENG-10586: only a 429 carrying a not-ready marker is that answer; any
+      // other 429 is a rate limit, and a billing code stays a coded refusal.
+      // The markers and their backend sources are in `rate-limit.ts`.
       const body = await response.text().catch(() => '');
-      const notReady =
-        (response.status === 429 || response.status === 503) &&
-        !isBillingRefusalCode(parseErrorField(body, 'code'));
+      const capacity = classifyCapacityAnswer(response.status, body);
+      const notReady = capacity === 'not_ready';
       const classification =
         response.status === 401 || response.status === 403
           ? 'auth_failed'
-          : notReady
-            ? 'not_ready'
+          : capacity === 'not_ready' || capacity === 'rate_limited'
+            ? capacity
             : 'http_error';
       log.warn(
         {
@@ -549,6 +564,17 @@ export class ApiClient {
           retryAfterSeconds: parseRetryAfterSeconds(response),
           detail: `${response.status} ${response.statusText} at ${pathname}`,
         });
+      }
+      if (capacity === 'rate_limited') {
+        const seconds = parseRetryAfterSeconds(response);
+        throw new RockhopperRateLimitError(
+          seconds,
+          `Rockhopper API 429: ${response.statusText} — rate limited, retry ` +
+            `after ${seconds} s — ${body}`,
+          parseErrorField(body, 'code'),
+          parseErrorField(body, 'reason'),
+          parseErrorField(body, 'message'),
+        );
       }
       throw new RockhopperApiError(
         response.status,
@@ -795,9 +821,9 @@ export class ApiClient {
    *
    * Refusals a caller must tell apart, by `code` on {@link RockhopperApiError}:
    * `NO_DELEGATED_TOKEN` (403 — the user has to connect Microsoft) and
-   * `DRIVE_SEARCH_UNAVAILABLE` (503 — Microsoft could not answer). The 503 and
-   * the 429 throttle both arrive as `ChangeHistoryNotReadyError` from
-   * {@link request}'s shared not-ready classification.
+   * `DRIVE_SEARCH_UNAVAILABLE` (503 — Microsoft could not answer). The 503
+   * arrives as `ChangeHistoryNotReadyError` and the 429 throttle as
+   * {@link RockhopperRateLimitError}, from {@link request}'s classification.
    */
   async searchDriveFiles(params: {
     q?: string;
