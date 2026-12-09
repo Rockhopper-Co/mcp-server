@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { aiAttributionFromBody, aiAttributionSuffix } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import { isNotReady, notReadyToolResult } from '../not-ready.js';
 import {
   billingRefusalCodeOf,
@@ -227,7 +228,7 @@ export function registerUnattributedChangesTool(
           content: [
             {
               type: 'text',
-              text: `Failed to get changes: ${error instanceof Error ? error.message : String(error)}`,
+              text: readFailureText('get changes', error),
             },
           ],
           isError: true,
