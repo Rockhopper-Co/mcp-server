@@ -41,6 +41,10 @@ All notable changes to this project are documented here. Follows
   page and adds a plain-text part pointing at `list_files` when the list is
   partial. `ApiClient.listEnrolledFiles` now takes an optional `cursor` and
   returns `{ files, hasMore, nextCursor }` instead of an array.
+- **Smartsheet search and browse see sheets past the newest 100 files**
+  (ENG-10709). Whether a sheet is already in Rockhopper is now read from up to
+  five pages of 500 enrolled files, not the first 100. Past 2,500 files the
+  answer says enrolled state may be incomplete.
 - **A read with a wrong or stale id no longer reads as lost access** (ENG-5904).
   `get_reviews`, `get_file_versions`, `get_file_comments`, `get_cell_history`,
   `get_unattributed_changes` and `list_erp_links` answer an uncoded 403 or 404

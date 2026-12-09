@@ -27,6 +27,7 @@ import {
   isSmartsheetConnectRequired,
   searchSmartsheetSheets,
   smartsheetQueryProblem,
+  withNotice,
 } from '../smartsheet-discovery.js';
 import {
   BUDGET_EXHAUSTED_TEXT,
@@ -171,9 +172,10 @@ export function registerDriveSearchTool(
   async function ask(
     ctx: ServerContext | undefined,
     candidates: readonly Candidate[],
+    notice: string,
   ) {
     const lane = selectLane(ctx, server.server?.getClientCapabilities?.());
-    const form = confirmationForm(candidates);
+    const form = withNotice(confirmationForm(candidates), notice);
 
     if (lane === 'input_required') {
       return inputRequired({
@@ -208,7 +210,7 @@ export function registerDriveSearchTool(
     const token = await confirmations.mint(candidates, ctx as ServerContext);
     return toolResult({
       outcome: 'candidates',
-      text: confirmationPrompt(candidates, token),
+      text: confirmationPrompt(candidates, token) + notice,
       detail: { confirmToken: token, candidateCount: candidates.length },
     });
   }
@@ -275,17 +277,16 @@ export function registerDriveSearchTool(
         });
       }
 
-      let items;
+      let items, notice = '';
       try {
         if (provider === 'smartsheet') {
-          const found = await searchSmartsheetSheets(
+          ({ items, notice } = await searchSmartsheetSheets(
             api,
             (query ?? '').trim(),
             limit ?? 10,
-          );
-          items = found.items;
+          ));
         } else {
-          const answer = await api.searchDriveFiles({
+          ({ items } = await api.searchDriveFiles({
             q: query,
             scope,
             limit: limit ?? 10,
@@ -293,8 +294,7 @@ export function registerDriveSearchTool(
             // defaults an absent one to Microsoft, which is what every caller
             // written before the Google lane meant.
             provider,
-          });
-          items = answer.items;
+          }));
         }
       } catch (error) {
         if (provider === 'smartsheet') {
@@ -354,7 +354,7 @@ export function registerDriveSearchTool(
         });
       }
 
-      return ask(ctx, items.map(toCandidate));
+      return ask(ctx, items.map(toCandidate), notice);
     },
   );
 }
