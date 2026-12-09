@@ -1,14 +1,17 @@
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../api-client.js';
-import { registerResources } from '../../resources/index.js';
-import { registerTools } from '../../tools/index.js';
-import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
+import { createServer } from '../../server.js';
 
 /**
  * ENG-5868 — `GET /enrolled-files` pages at 100 and says so only in the
  * `X-Has-More` / `X-Next-Cursor` response headers (backend
  * `enrolled-files.controller.ts!findAllByUser`). Before this, the client read
  * neither, so a 101st file vanished behind a confident "Found 100 file(s)".
+ *
+ * Driven end to end — real `ApiClient`, real server, a real MCP client over the
+ * in-memory transport — with only `fetch` stubbed, so the headers travel the
+ * whole path and no test double needs a cast.
  */
 
 const FILE = {
@@ -20,62 +23,100 @@ const FILE = {
   hasUncommittedChanges: false,
 };
 
-const FULL_PAGE = { files: [FILE], hasMore: true, nextCursor: '41' };
-const LAST_PAGE = { files: [FILE], hasMore: false, nextCursor: null };
+const FULL_PAGE = { 'X-Has-More': 'true', 'X-Next-Cursor': '41' };
+const LAST_PAGE = { 'X-Has-More': 'false' };
 
-function toolHandler(name: string, page: unknown) {
-  const server = createMockMcpServer();
-  const api = createMockApiClient();
-  api.listEnrolledFiles.mockResolvedValue(page);
-  registerTools(server as any, api as any);
-  const call = server.registerTool.mock.calls.find((c) => c[0] === name);
-  if (!call) throw new Error(`tool ${name} is not registered`);
-  return { api, handler: call[2], description: call[1].description as string };
+/** Stubs `fetch` to answer every request with one file and these headers. */
+function backendAnswering(headers: Record<string, string>): string[] {
+  const requested: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL | Request) => {
+      requested.push(String(input));
+      return Promise.resolve(
+        new Response(JSON.stringify([FILE]), {
+          status: 200,
+          headers: { 'content-type': 'application/json', ...headers },
+        }),
+      );
+    }),
+  );
+  return requested;
 }
 
-function fetchReturning(headers: Record<string, string>) {
-  return vi.fn().mockResolvedValue({
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-    headers: new Headers(headers),
-    json: () => Promise.resolve([FILE]),
-    text: () => Promise.resolve(JSON.stringify([FILE])),
-  });
+const api = () =>
+  new ApiClient({ baseUrl: 'https://api.rockhopper.co', token: 't' });
+
+async function connected(): Promise<Client> {
+  const server = createServer(api());
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
+  const client = new Client(
+    { name: 'enrolled-files-paging', version: '1.0.0' },
+    { capabilities: {} },
+  );
+  await Promise.all([
+    server.connect(serverTransport),
+    client.connect(clientTransport),
+  ]);
+  return client;
 }
+
+async function toolText(
+  name: string,
+  args: Record<string, string>,
+): Promise<string> {
+  const client = await connected();
+  try {
+    const result = await client.callTool({ name, arguments: args });
+    return result.content
+      .map((block) => (block.type === 'text' ? block.text : ''))
+      .join('\n');
+  } finally {
+    await client.close();
+  }
+}
+
+async function readFilesResource(): Promise<
+  Array<{ mimeType: string | undefined; text: string }>
+> {
+  const client = await connected();
+  try {
+    const result = await client.readResource({ uri: 'rockhopper://files' });
+    return result.contents.map((part) => ({
+      mimeType: part.mimeType,
+      text: 'text' in part ? part.text : '',
+    }));
+  } finally {
+    await client.close();
+  }
+}
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('ApiClient.listEnrolledFiles paging', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  const client = () =>
-    new ApiClient({ baseUrl: 'https://api.rockhopper.co', token: 't' });
-
   it('forwards a supplied cursor to the backend', async () => {
-    const fetchSpy = fetchReturning({ 'X-Has-More': 'false' });
-    vi.stubGlobal('fetch', fetchSpy);
+    const requested = backendAnswering(LAST_PAGE);
 
-    await client().listEnrolledFiles({ search: 'Bud', cursor: '41' });
+    await api().listEnrolledFiles({ search: 'Bud', cursor: '41' });
 
-    expect(fetchSpy.mock.calls[0][0]).toBe(
+    expect(requested).toEqual([
       'https://api.rockhopper.co/enrolled-files?search=Bud&cursor=41',
-    );
+    ]);
   });
 
   it('reads X-Has-More and X-Next-Cursor off a full page', async () => {
-    vi.stubGlobal(
-      'fetch',
-      fetchReturning({ 'X-Has-More': 'true', 'X-Next-Cursor': '41' }),
-    );
+    backendAnswering(FULL_PAGE);
 
-    const page = await client().listEnrolledFiles();
+    const page = await api().listEnrolledFiles();
 
     expect(page).toEqual({ files: [FILE], hasMore: true, nextCursor: '41' });
   });
 
   it('reports no further page on a short page', async () => {
-    vi.stubGlobal('fetch', fetchReturning({ 'X-Has-More': 'false' }));
+    backendAnswering(LAST_PAGE);
 
-    const page = await client().listEnrolledFiles();
+    const page = await api().listEnrolledFiles();
 
     expect(page).toEqual({ files: [FILE], hasMore: false, nextCursor: null });
   });
@@ -86,9 +127,9 @@ describe.each([
   ['search_files', { query: 'Bud' }],
 ] as const)('%s paging', (tool, args) => {
   it('a full page names the cursor to pass for the next one', async () => {
-    const { handler } = toolHandler(tool, FULL_PAGE);
+    backendAnswering(FULL_PAGE);
 
-    const text: string = (await handler(args)).content[0].text;
+    const text = await toolText(tool, args);
 
     expect(text).toContain('Budget.xlsx');
     expect(text).toMatch(/MORE FILES EXIST/);
@@ -97,69 +138,71 @@ describe.each([
   });
 
   it('a short page renders neither the more-files line nor a cursor', async () => {
-    const { handler } = toolHandler(tool, LAST_PAGE);
+    backendAnswering(LAST_PAGE);
 
-    const text: string = (await handler(args)).content[0].text;
+    const text = await toolText(tool, args);
 
     expect(text).toContain('Budget.xlsx');
     expect(text).not.toMatch(/MORE FILES EXIST/);
     expect(text).not.toMatch(/cursor/i);
   });
 
-  it('forwards a supplied cursor to the API, and calls it exactly once', async () => {
-    const { api, handler } = toolHandler(tool, FULL_PAGE);
+  it('forwards a supplied cursor to the backend, in exactly one request', async () => {
+    const requested = backendAnswering(FULL_PAGE);
 
-    await handler({ ...args, cursor: '41' });
+    const text = await toolText(tool, { ...args, cursor: '41' });
 
-    // Once: a full page must NOT be followed inside this call (ENG-3384's
-    // connection-pool starvation came from walking every page).
-    expect(api.listEnrolledFiles).toHaveBeenCalledTimes(1);
-    expect(api.listEnrolledFiles).toHaveBeenCalledWith(
-      expect.objectContaining({ cursor: '41' }),
-    );
+    expect(text).toContain('Budget.xlsx');
+    // One request: a full page must NOT be followed inside this call
+    // (ENG-3384's connection-pool starvation came from walking every page).
+    expect(requested).toHaveLength(1);
+    expect(new URL(requested[0]).searchParams.get('cursor')).toBe('41');
   });
 
-  it('its description says results are paged', () => {
-    const { description } = toolHandler(tool, LAST_PAGE);
-    expect(description).toMatch(/PAGED/);
+  it('its description says results are paged', async () => {
+    const client = await connected();
+    try {
+      const { tools } = await client.listTools();
+      const described = tools.find((t) => t.name === tool);
+      expect(described?.description).toMatch(/PAGED/);
+      expect(described?.inputSchema.properties).toHaveProperty('cursor');
+    } finally {
+      await client.close();
+    }
   });
 });
 
 describe('rockhopper://files resource paging', () => {
-  function read(page: unknown) {
-    const server = createMockMcpServer();
-    const api = createMockApiClient();
-    api.listEnrolledFiles.mockResolvedValue(page);
-    registerResources(server as any, api as any);
-    const call = server.registerResource.mock.calls.find(
-      (c) => c[0] === 'enrolled-files',
-    );
-    if (!call) throw new Error('enrolled-files resource is not registered');
-    return { handler: call[3], description: call[2].description as string };
-  }
-
   it('keeps the JSON array and adds a partial-list note naming list_files and the cursor', async () => {
-    const { handler } = read(FULL_PAGE);
+    backendAnswering(FULL_PAGE);
 
-    const result = await handler(new URL('rockhopper://files'));
+    const parts = await readFilesResource();
 
-    expect(JSON.parse(result.contents[0].text)).toEqual([FILE]);
-    expect(result.contents).toHaveLength(2);
-    expect(result.contents[1].text).toMatch(/PARTIAL/);
-    expect(result.contents[1].text).toContain('`list_files`');
-    expect(result.contents[1].text).toContain('cursor="41"');
+    expect(parts).toHaveLength(2);
+    expect(JSON.parse(parts[0].text)).toEqual([FILE]);
+    expect(parts[1].mimeType).toBe('text/plain');
+    expect(parts[1].text).toMatch(/PARTIAL/);
+    expect(parts[1].text).toContain('`list_files`');
+    expect(parts[1].text).toContain('cursor="41"');
   });
 
   it('adds no note when the list is complete', async () => {
-    const { handler } = read(LAST_PAGE);
+    backendAnswering(LAST_PAGE);
 
-    const result = await handler(new URL('rockhopper://files'));
+    const parts = await readFilesResource();
 
-    expect(result.contents).toHaveLength(1);
-    expect(JSON.parse(result.contents[0].text)).toEqual([FILE]);
+    expect(parts).toHaveLength(1);
+    expect(JSON.parse(parts[0].text)).toEqual([FILE]);
   });
 
-  it('its description says it is one page', () => {
-    expect(read(LAST_PAGE).description).toMatch(/first page/i);
+  it('its description says it is one page', async () => {
+    const client = await connected();
+    try {
+      const { resources } = await client.listResources();
+      const files = resources.find((r) => r.uri === 'rockhopper://files');
+      expect(files?.description).toMatch(/first page/i);
+    } finally {
+      await client.close();
+    }
   });
 });
