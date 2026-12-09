@@ -18,7 +18,7 @@
         },
         "versionInternalId": {
           "type": "integer",
-          "exclusiveMinimum": 0,
+          "minimum": 1,
           "maximum": 9007199254740991,
           "description": "Required. Internal ID of the file version to attach the comment to. Fetch via list_file_versions to find the correct id for the latest or target version."
         },
@@ -408,7 +408,7 @@
         },
         "versionInternalId": {
           "type": "integer",
-          "exclusiveMinimum": 0,
+          "minimum": 1,
           "maximum": 9007199254740991,
           "description": "Required. Internal ID of the file version the reply is scoped to. Typically the live version or the same version as the parent comment."
         }
