@@ -8,6 +8,7 @@ import {
   resolveExistingAuth,
   type ResolvedAuth,
 } from './auth/resolve-auth.js';
+import { clearTokens } from './auth/token-store.js';
 import {
   flushLoggerSync,
   initLogger,
@@ -111,6 +112,24 @@ async function serveSignedOut(): Promise<void> {
   serve(buildSignInServer);
 }
 
+/** ENG-10750: drop a stored sign-in the backend rejected, and say what next. */
+async function forgetRevokedSignIn(): Promise<void> {
+  try {
+    await clearTokens();
+  } catch (err) {
+    // Not fatal: the next sign-in's `setTokens` overwrites the entry.
+    log.warn({ event: 'stored_sign_in_clear_failed', err }, 'stored_sign_in_clear_failed');
+    toStderr(
+      `Could not remove the saved sign-in from the OS keychain (${err instanceof Error ? err.message : String(err)}). ` +
+        'Signing in again replaces it.',
+    );
+  }
+  toStderr(
+    'Your saved Rockhopper sign-in is no longer valid, so it has been removed.\n' +
+      'To sign in again, ask your AI assistant to use the Rockhopper sign_in tool.',
+  );
+}
+
 async function serveWithToken(auth: ResolvedAuth): Promise<void> {
   const apiClient = new ApiClient({
     baseUrl: ROCKHOPPER_API_URL,
@@ -131,17 +150,19 @@ async function serveWithToken(auth: ResolvedAuth): Promise<void> {
         },
         'auth_failed',
       );
-      if (auth.source === 'pat') {
-        console.error(
-          'Error: ROCKHOPPER_TOKEN is invalid or expired.\n' +
-            'Create a new Personal Access Token in Rockhopper Settings and set it as ROCKHOPPER_TOKEN.',
-        );
-      } else {
-        console.error(
-          `Error: Stored OAuth token is invalid (source: ${auth.source}).\n` +
-            'Re-launch the MCP server — it will run the device-grant flow again.',
-        );
+      if (auth.source !== 'pat') {
+        // ENG-10750: a stored sign-in the backend revoked used to exit here
+        // with a promise to "run the device-grant flow again" — but the token
+        // stayed in the keychain, so every launch failed the same way until it
+        // expired. Forget it and serve the sign-in tool instead.
+        await forgetRevokedSignIn();
+        await serveSignedOut();
+        return;
       }
+      console.error(
+        'Error: ROCKHOPPER_TOKEN is invalid or expired.\n' +
+          'Create a new Personal Access Token in Rockhopper Settings and set it as ROCKHOPPER_TOKEN.',
+      );
     } else {
       console.error(
         `Error: Could not reach Rockhopper API at ${ROCKHOPPER_API_URL}.\n` +
