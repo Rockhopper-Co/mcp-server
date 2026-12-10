@@ -13,9 +13,9 @@ describe('cli bootstrap', () => {
     // exit". Post-ENG-1444, missing token triggers the device-grant
     // flow (no longer an exit), so this test instead exercises the
     // adjacent "malformed PAT" failure mode: ROCKHOPPER_TOKEN set but
-    // not starting with `rh_pat_` → resolveAuth throws
+    // not starting with `rh_pat_` → resolveExistingAuth throws
     // AuthResolutionError(pat_malformed) → cli.ts catches and exits.
-    // Uses a real failure mode rather than mocking resolveAuth to
+    // Uses a real failure mode rather than mocking resolveExistingAuth to
     // avoid vi.doMock module-registry pollution into sibling tests.
     vi.stubEnv('ROCKHOPPER_TOKEN', 'not-a-valid-pat-token');
 
@@ -440,59 +440,18 @@ describe('cli bootstrap', () => {
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
-  // The two tests below mock `resolve-auth.js` and are placed LAST in
+  // The test below mocks `resolve-auth.js` and is placed LAST in
   // the file because vi.doMock registrations leak past afterEach (see
   // memory project_vitest_doMock_pollutes_siblings). Earlier tests rely
   // on the REAL resolve-auth taking the PAT path on ROCKHOPPER_TOKEN
   // env — any vi.doMock here would break them if it ran first.
-
-  it('should print device_grant_failed message and exit when OAuth flow fails (ENG-1444)', async () => {
-    vi.stubEnv('ROCKHOPPER_TOKEN', '');
-
-    class AuthResolutionError extends Error {
-      code: string;
-      constructor(code: string, message: string) {
-        super(message);
-        this.name = 'AuthResolutionError';
-        this.code = code;
-      }
-    }
-
-    vi.doMock('../../auth/resolve-auth.js', () => ({
-      resolveAuth: vi
-        .fn()
-        .mockRejectedValue(
-          new AuthResolutionError(
-            'device_grant_failed',
-            'Device-grant flow failed (network_error): backend unreachable',
-          ),
-        ),
-      AuthResolutionError,
-    }));
-
-    const exitSpy = vi
-      .spyOn(process, 'exit')
-      .mockImplementation((() => {
-        throw new Error('exit');
-      }) as never);
-    const errorSpy = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-
-    await expect(import('../../cli.js')).rejects.toThrow('exit');
-
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Could not complete sign-in'),
-    );
-    expect(exitSpy).toHaveBeenCalledWith(1);
-  });
 
   it('should print OAuth-source remediation on 401 when token came from stored OAuth (ENG-1444)', async () => {
     vi.stubEnv('ROCKHOPPER_TOKEN', '');
     vi.stubEnv('ROCKHOPPER_API_URL', 'http://localhost:3100');
 
     vi.doMock('../../auth/resolve-auth.js', () => ({
-      resolveAuth: vi.fn().mockResolvedValue({
+      resolveExistingAuth: vi.fn().mockResolvedValue({
         accessToken: 'rh_pat_from_oauth_flow',
         source: 'stored-oauth',
       }),

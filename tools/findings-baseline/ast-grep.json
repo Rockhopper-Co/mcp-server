@@ -8,11 +8,6 @@
     },
     {
       "rule": "no-comment-only-catch",
-      "file": "src/auth/resolve-auth.ts",
-      "anchor": "84db82e78ed8"
-    },
-    {
-      "rule": "no-comment-only-catch",
       "file": "src/ledger-changes.ts",
       "anchor": "c9f430a17cee"
     },
