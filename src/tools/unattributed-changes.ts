@@ -14,12 +14,14 @@ import {
   formatSpreadsheetChangeRows,
 } from '../change-row-vocabulary.js';
 import { fileChangesUnavailableText, readFileChanges } from '../file-changes.js';
+import { CHANGE_ROWS_PER_ANSWER } from '../ledger-sheet-page.js';
 import {
   isPlanExcludesFeature,
   planExcludesFeatureToolResult,
 } from '../plan-excludes-feature.js';
 import { isUnknownSheet, unknownSheetToolResult } from '../sheet-catalogue.js';
 import type { ToolAnnotations } from './tool-annotations.js';
+import { formatSheetPage } from './unattributed-sheet-text.js';
 
 /**
  * `get_unattributed_changes`, registered by `search.ts!registerSearchTool`
@@ -44,11 +46,12 @@ export function registerUnattributedChangesTool(
         'paragraph changes; a deck answers with shape changes, each naming ' +
         'the slide it is on; a Markdown or text file answers with paragraph ' +
         'changes; a JSON or XML file answers with field changes. ' +
-        'Two modes for a workbook: (1) provide `sheetName` to get ' +
-        'every change on a single worksheet (no pagination — bounded by ' +
-        'sheet size); (2) omit `sheetName` for the file-wide cursor-paginated ' +
-        'view (rows are capped per response with a summary line; pass `cursor` ' +
-        'returned by the previous call to fetch the next page). ' +
+        // ENG-5876 — both modes are capped and paged; sheet mode was not.
+        'Two modes for a workbook: (1) provide `sheetName` for the changes ' +
+        'on a single worksheet; (2) omit `sheetName` for the file-wide view. ' +
+        `Both show at most ${CHANGE_ROWS_PER_ANSWER} rows per response; pass ` +
+        'the `cursor` the previous response returned, with the same ' +
+        '`sheetName` or none, to fetch the next page. ' +
         '`sheetName` and `cursor` apply to workbooks only. ' +
         // Plan 02 ruling 5 — "No unattributed changes" is a factual claim, and
         // it is only made after completeness is proven.
@@ -76,15 +79,15 @@ export function registerUnattributedChangesTool(
           .string()
           .optional()
           .describe(
-            'Filter to a specific worksheet. When set, ignores `cursor` and ' +
-              'returns the unpaginated sheet view.',
+            'Filter to a specific worksheet. Paged like the file-wide view; ' +
+              'a cursor from one sheet is refused on another.',
           ),
         cursor: z
           .string()
           .optional()
           .describe(
             'Opaque cursor from a previous response\'s pagination hint. ' +
-              'Only valid with no `sheetName` (file-wide paginated mode).',
+              'Valid only in the mode, and for the sheet, that returned it.',
           ),
       }),
       annotations: {
@@ -121,31 +124,24 @@ export function registerUnattributedChangesTool(
         }
 
         if (read.kind === 'spreadsheet_sheet') {
-          // Sheet-filtered mode: bounded by sheet size, no pagination needed.
-          const { changes } = read;
-          const body = formatSpreadsheetChangeRows(changes);
+          // ENG-5876 — capped like file-wide mode, with its own cursor.
           // ENG-8332 — one note when the backend could not check AI links.
           const note =
             aiLinksUnavailableSuffix(read.aiLinksAvailable) +
             aiAttributionSuffix(read.aiAttribution);
           return {
             content: [
-              {
-                type: 'text',
-                text:
-                  (changes.length
-                    ? `${changes.length} unattributed change(s) on sheet "${sheetName}":\n\n${body}`
-                    : `No unattributed changes on sheet "${sheetName}".`) + note,
-              },
+              { type: 'text', text: formatSheetPage(read.sheetName, read, cursor) + note },
             ],
           };
         }
 
         // File-wide mode: paginated (`ledger-changes.ts!readLedgerPage`); we
-        // cap display at MAX_DISPLAYED to keep MCP responses under the
-        // 25k-token client limit (audit measured one file at 12.5 MB / 28k
-        // rows on the unpaginated route — KI-097).
-        const MAX_DISPLAYED = 200;
+        // cap display to keep MCP responses under the 25k-token client limit
+        // (audit measured one file at 12.5 MB / 28k rows on the unpaginated
+        // route — KI-097). ENG-5876: the cap bounds ROWS; the compact row
+        // (`cell-side.ts`) is what keeps 200 of them inside that limit.
+        const MAX_DISPLAYED = CHANGE_ROWS_PER_ANSWER;
         const { page } = read;
         // ENG-8332 — one note when the backend could not check AI links.
         // Absent `aiAttribution` is shown: the reader sets it only when withheld.
