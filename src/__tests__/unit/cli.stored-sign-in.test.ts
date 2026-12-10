@@ -68,9 +68,11 @@ interface Launch {
   storedToken: string | null;
   /** `ROCKHOPPER_TOKEN`; empty for none. */
   pat?: string;
+  /** Make the keychain refuse the removal. */
+  clearFails?: boolean;
 }
 
-async function launch({ baseUrl, storedToken, pat = '' }: Launch) {
+async function launch({ baseUrl, storedToken, pat = '', clearFails = false }: Launch) {
   vi.stubEnv('ROCKHOPPER_TOKEN', pat);
   vi.stubEnv('ROCKHOPPER_API_URL', baseUrl);
   const keychain = {
@@ -80,7 +82,9 @@ async function launch({ baseUrl, storedToken, pat = '' }: Launch) {
         : { accessToken: storedToken, expiresAt: Date.now() + 3_600_000 },
     ),
     setTokens: vi.fn().mockResolvedValue(undefined),
-    clearTokens: vi.fn().mockResolvedValue(undefined),
+    clearTokens: clearFails
+      ? vi.fn().mockRejectedValue(new Error('keychain locked'))
+      : vi.fn().mockResolvedValue(undefined),
     isExpired: () => false,
   };
   vi.doMock('../../auth/token-store.js', () => keychain);
@@ -168,6 +172,23 @@ describe('cli with a stored sign-in (ENG-10750)', () => {
     expect(said).toContain('Your saved Rockhopper sign-in is no longer valid');
     expect(said).toContain('sign_in');
     expect(said).not.toContain('device-grant');
+  });
+
+  it('still offers sign_in when the keychain refuses to remove the revoked sign-in', async () => {
+    backend = await startBackend();
+    const run = await launch({
+      baseUrl: backend.baseUrl,
+      storedToken: REVOKED,
+      clearFails: true,
+    });
+
+    expect(run.started).toBe('started');
+    expect(run.exit).not.toHaveBeenCalled();
+    expect(run.keychain.clearTokens).toHaveBeenCalledTimes(1);
+    expect(await toolNames(run.serveStdio.mock.calls[0][0])).toEqual(['sign_in']);
+    expect(run.stderr()).toContain(
+      'Could not remove the saved sign-in from the OS keychain (keychain locked).',
+    );
   });
 
   it('a rejected ROCKHOPPER_TOKEN still exits with its own message and touches no keychain entry', async () => {
