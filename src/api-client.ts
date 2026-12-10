@@ -223,7 +223,7 @@ export interface ClientToolInfo {
 
 export class ApiClient {
   private readonly baseUrl: string;
-  private readonly token: string;
+  private token: string;
   private readonly correlationId?: string;
   private readonly surface: string;
   private readonly sessionId: string;
@@ -265,6 +265,16 @@ export class ApiClient {
    */
   setDrivingHuman(platformId: string | null): void {
     this.drivingHumanPlatformId = platformId;
+  }
+
+  /**
+   * ENG-5867 — a launch with no token serves before the person signs in, and
+   * the resources and prompts it registers hold THIS client. The browser
+   * sign-in hands over the token later, here, so they start working without
+   * being registered a second time. Nothing else changes a token mid-process.
+   */
+  setToken(token: string): void {
+    this.token = token;
   }
 
   /**

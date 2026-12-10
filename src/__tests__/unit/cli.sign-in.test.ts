@@ -77,9 +77,12 @@ async function startDeviceBackend(): Promise<DeviceBackend> {
     handleMockRockhopperRequest(req, res);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
+  const address: AddressInfo | string | null = server.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error(`expected a TCP address, got ${String(address)}`);
+  }
   return {
-    baseUrl: `http://127.0.0.1:${port}`,
+    baseUrl: `http://127.0.0.1:${address.port}`,
     server,
     approve: () => {
       approved = true;
@@ -107,12 +110,14 @@ async function startCliWithoutToken(baseUrl: string) {
     clearTokens: vi.fn().mockResolvedValue(undefined),
     isExpired: () => true,
   }));
-  const serveStdio = vi.fn().mockReturnValue({ close: vi.fn() });
+  const serveStdio = vi
+    .fn<(factory: () => McpServer) => { close: () => void }>()
+    .mockReturnValue({ close: vi.fn() });
   vi.doMock('@modelcontextprotocol/server/stdio', () => ({ serveStdio }));
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-  vi.spyOn(process, 'exit').mockImplementation((() => {
+  vi.spyOn(process, 'exit').mockImplementation((): never => {
     throw new Error('exit');
-  }) as never);
+  });
 
   const started = await within(
     3000,
@@ -132,10 +137,11 @@ async function connectClient(factory: () => McpServer): Promise<Client> {
   return client;
 }
 
-function textOf(result: unknown): string {
-  const content = (result as { content?: Array<{ type: string; text?: string }> })
-    .content;
-  return (content ?? []).map((c) => c.text ?? '').join('\n');
+function textOf(result: Awaited<ReturnType<Client['callTool']>>): string {
+  if (!('content' in result) || !Array.isArray(result.content)) return '';
+  return result.content
+    .map((c: { type: string; text?: string }) => (c.type === 'text' ? (c.text ?? '') : ''))
+    .join('\n');
 }
 
 describe('cli with no token (ENG-5867)', () => {
@@ -162,8 +168,7 @@ describe('cli with no token (ENG-5867)', () => {
     expect(started).toBe('started');
     expect(serveStdio).toHaveBeenCalledTimes(1);
 
-    const factory = serveStdio.mock.calls[0][0] as () => McpServer;
-    const client = await connectClient(factory);
+    const client = await connectClient(serveStdio.mock.calls[0][0]);
     expect(client.getServerVersion()?.name).toBe('rockhopper');
     await client.close();
   });
@@ -172,9 +177,7 @@ describe('cli with no token (ENG-5867)', () => {
     backend = await startDeviceBackend();
     const { started, serveStdio } = await startCliWithoutToken(backend.baseUrl);
     expect(started).toBe('started');
-    const client = await connectClient(
-      serveStdio.mock.calls[0][0] as () => McpServer,
-    );
+    const client = await connectClient(serveStdio.mock.calls[0][0]);
 
     // Nothing the server cannot honour before sign-in: no Rockhopper tool, no
     // resource, no prompt — only the way in.
@@ -197,9 +200,7 @@ describe('cli with no token (ENG-5867)', () => {
       backend.baseUrl,
     );
     expect(started).toBe('started');
-    const client = await connectClient(
-      serveStdio.mock.calls[0][0] as () => McpServer,
-    );
+    const client = await connectClient(serveStdio.mock.calls[0][0]);
 
     let toolsChanged!: () => void;
     const changed = new Promise<'changed'>((resolve) => {

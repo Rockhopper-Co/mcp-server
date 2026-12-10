@@ -150,11 +150,6 @@
       "count": 1
     }
   },
-  "src/auth/resolve-auth.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/comment-location.ts": {
     "sonarjs/concise-regex": {
       "count": 1

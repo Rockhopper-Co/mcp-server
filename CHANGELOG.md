@@ -6,6 +6,16 @@ All notable changes to this project are documented here. Follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A launch with no `ROCKHOPPER_TOKEN` answers its AI tool at once** (ENG-5867).
+  It used to wait for the browser sign-in before answering, so Cursor and
+  Claude Desktop gave up, and the sign-in code went only to stderr. Until
+  sign-in the server offers one tool, `sign_in`, which returns the link and
+  code; once the person approves, Rockhopper's tools, resources and prompts
+  appear and the server sends `notifications/tools/list_changed`. A start
+  with `ROCKHOPPER_TOKEN` set is unchanged.
+
 ### Removed
 
 - **`disconnect_microsoft`, `disconnect_google` and `disconnect_smartsheet`** (ENG-9682).
