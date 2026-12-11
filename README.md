@@ -159,6 +159,8 @@ npm run generate:postman
 | `get_unattributed_changes` | Get the changes made since the last saved version (cells, paragraphs or shapes) |
 | `list_unenrolled_files` | List files Rockhopper has seen for the user that are not enrolled yet |
 | `list_erp_links` | List the JD Edwards records a file is linked to, each with its latest known status |
+| `search_docs` | Search Rockhopper's published documentation (and marketing pages); each passage carries the URL to cite |
+| `get_doc_page` | Read one documentation page, every passage in reading order with its URL |
 
 ## Account Link Tools
 

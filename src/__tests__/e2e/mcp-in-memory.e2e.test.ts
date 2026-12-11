@@ -75,6 +75,7 @@ describe('MCP in-memory protocol e2e', () => {
         'discard_changes',
         'enroll_file',
         'get_cell_history',
+        'get_doc_page',
         'get_file_comments',
         'get_file_versions',
         'get_reviews',
@@ -89,6 +90,7 @@ describe('MCP in-memory protocol e2e', () => {
         'rename_file',
         'reply_to_comment',
         'resolve_comment',
+        'search_docs',
         'search_drive_files',
         'search_files',
         'unlink_erp_record',
@@ -1144,6 +1146,9 @@ describe('tools/list is gated by the token scope (ENG-2208)', () => {
     'list_unenrolled_files',
     'search_files',
     'search_drive_files',
+    // ENG-10649 — the published docs ride the read floor.
+    'search_docs',
+    'get_doc_page',
   ].sort();
 
   async function toolNamesForScope(scope?: string): Promise<string[]> {
@@ -1175,21 +1180,21 @@ describe('tools/list is gated by the token scope (ENG-2208)', () => {
     }
   }
 
-  it('shows 28 tools to a read-write token', async () => {
+  it('shows 30 tools to a read-write token', async () => {
     const names = await toolNamesForScope('read-write');
-    expect(names).toHaveLength(28);
+    expect(names).toHaveLength(30);
     expect(names).toContain('add_comment');
   });
 
-  it('shows 15 tools to a read-only token', async () => {
+  it('shows 18 tools to a read-only token', async () => {
     expect(await toolNamesForScope('read-only')).toEqual(READ_TOOLS);
   });
 
-  it('shows 15 tools for an unrecognised scope', async () => {
+  it('shows 18 tools for an unrecognised scope', async () => {
     expect(await toolNamesForScope('some-future-scope')).toEqual(READ_TOOLS);
   });
 
-  it('shows 15 tools when the scope is unknown', async () => {
+  it('shows 18 tools when the scope is unknown', async () => {
     expect(await toolNamesForScope()).toEqual(READ_TOOLS);
   });
 });
