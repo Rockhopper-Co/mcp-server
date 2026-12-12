@@ -452,9 +452,10 @@ describe('search_drive_files — the three tenant consent states', () => {
     expect(api.beginMicrosoftConnect).not.toHaveBeenCalled();
     const text = result.content[0].text;
     expect(text).toContain('administrator');
-    expect(text).toContain(
-      'https://docs.rockhopper.co/it-setup/approve-file-access',
-    );
+    expect(text).toContain('In the Microsoft Entra admin center, open Enterprise applications.');
+    expect(text).toContain('Select Rockhopper Inc., then Permissions.');
+    expect(text).toContain('Choose Grant admin consent');
+    expect(text).toContain('Global Administrator or Privileged Role Administrator');
     expect(text).not.toContain('login.microsoftonline.com');
     // A model told only "could not connect" offers to try again, and every
     // retry is another dead end for the user.
