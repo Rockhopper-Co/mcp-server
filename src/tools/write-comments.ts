@@ -80,7 +80,7 @@ export function registerWriteCommentTools(
         versionInternalId: z
           .number()
           .int()
-          .positive()
+          .min(1)
           .describe(
             'Required. Internal ID of the file version to attach the comment to. ' +
               'Fetch via list_file_versions to find the correct id for the latest or target version.',
@@ -164,7 +164,7 @@ export function registerWriteCommentTools(
         versionInternalId: z
           .number()
           .int()
-          .positive()
+          .min(1)
           .describe(
             'Required. Internal ID of the file version the reply is scoped to. ' +
               'Typically the live version or the same version as the parent comment.',

@@ -1,6 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import {
+  CURSOR_DESCRIPTION,
+  moreFilesLine,
+  PAGED_DESCRIPTION,
+} from '../enrolled-files-page.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 import { registerUnattributedChangesTool } from './unattributed-changes.js';
 
@@ -16,6 +21,8 @@ export function registerSearchTool(
         'Search enrolled files by name (default), comment text, version ' +
         'descriptions, or all of the above. Returns matching files with ' +
         'their metadata including uncommitted change status. ' +
+        // ENG-5868: same 100-row page as `list_files`.
+        PAGED_DESCRIPTION +
         // ENG-1647 / ENG-2200: this search only sees files ALREADY in
         // Rockhopper, and it matches on substrings — so "no match" means "not
         // enrolled", never "no such workbook", and a single match is not proof
@@ -51,6 +58,7 @@ export function registerSearchTool(
               '"comments" (comment text on the file), "versions" (committed ' +
               'version descriptions), or "all" (any of the above).',
           ),
+        cursor: z.string().optional().describe(CURSOR_DESCRIPTION),
       }),
       annotations: {
         readOnlyHint: true,
@@ -58,12 +66,15 @@ export function registerSearchTool(
         openWorldHint: false,
       } satisfies ToolAnnotations,
     },
-    async ({ query, matchIn }) => {
+    async ({ query, matchIn, cursor }) => {
       try {
-        const files = await api.listEnrolledFiles({
+        // One page per call; see `list-files.ts`.
+        const { files, nextCursor } = await api.listEnrolledFiles({
           search: query,
           matchIn,
+          cursor,
         });
+        const onPage = nextCursor ? ' on this page' : '';
         const summary = files
           .map(
             (f) =>
@@ -77,7 +88,9 @@ export function registerSearchTool(
             {
               type: 'text',
               text: files.length
-                ? `Found ${files.length} file(s) matching "${query}":\n\n${summary}`
+                ? `Found ${files.length} file(s) matching "${query}"` +
+                  `${onPage}:\n\n${summary}` +
+                  moreFilesLine('search_files', nextCursor)
                 : // ENG-2200: never leave this as a bare negative. "No files
                   // match" is true of an un-enrolled workbook and of one that
                   // does not exist, and only one of those is a dead end.

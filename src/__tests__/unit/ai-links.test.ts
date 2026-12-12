@@ -47,7 +47,7 @@ const cell = (over: Record<string, unknown>) => ({
 describe('formatSpreadsheetChangeRows — AI links (ENG-8331)', () => {
   it('prints one clause per linked row, by value', () => {
     expect(formatSpreadsheetChangeRows([cell({ aiLinks: [COPILOT] })])).toBe(
-      '- **Sheet1!A1** (value): {"v":1} → {"v":2} — by Ada — ' +
+      '- **Sheet1!A1** (value): 1 → 2 — by Ada — ' +
         'AI: Microsoft Copilot (named_sheet, prompt prompt-1) — ' +
         '2026-10-29T10:00:00.000Z',
     );
@@ -63,7 +63,7 @@ describe('formatSpreadsheetChangeRows — AI links (ENG-8331)', () => {
 
   it('prints nothing extra for a row with no links, or none sent', () => {
     const plain =
-      '- **Sheet1!A1** (value): {"v":1} → {"v":2} — by Ada — 2026-10-29T10:00:00.000Z';
+      '- **Sheet1!A1** (value): 1 → 2 — by Ada — 2026-10-29T10:00:00.000Z';
     expect(formatSpreadsheetChangeRows([cell({ aiLinks: [] })])).toBe(plain);
     expect(formatSpreadsheetChangeRows([cell({})])).toBe(plain);
   });

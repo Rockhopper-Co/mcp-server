@@ -18,7 +18,7 @@
         },
         "versionInternalId": {
           "type": "integer",
-          "exclusiveMinimum": 0,
+          "minimum": 1,
           "maximum": 9007199254740991,
           "description": "Required. Internal ID of the file version to attach the comment to. Fetch via list_file_versions to find the correct id for the latest or target version."
         },
@@ -203,7 +203,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": 1,
                 "maximum": 9007199254740991
               },
               {
@@ -496,7 +496,7 @@
   {
     "name": "get_unattributed_changes",
     "title": "Get Unattributed Changes",
-    "description": "Get the changes made since the last saved version. Works on workbooks, Word documents, PowerPoint decks, PDFs, Markdown and text files, and JSON and XML files. A workbook answers with cell changes; a Word document answers with paragraph changes; a deck answers with shape changes, each naming the slide it is on; a Markdown or text file answers with paragraph changes; a JSON or XML file answers with field changes. Two modes for a workbook: (1) provide `sheetName` to get every change on a single worksheet (no pagination — bounded by sheet size); (2) omit `sheetName` for the file-wide cursor-paginated view (rows are capped per response with a summary line; pass `cursor` returned by the previous call to fetch the next page). `sheetName` and `cursor` apply to workbooks only. Answers CHANGE_HISTORY_NOT_READY (isError) while Rockhopper is still computing this file's changes. That is NOT \"no changes\" — retry after the stated interval instead of reporting an absence. Answers DOCUMENT_CHANGES_UNAVAILABLE (isError) when a change list cannot be produced for this file at all. That is also NOT \"no changes\": say the list is unavailable and offer to compare two versions instead. Never report a file as unchanged on either answer. Answers SHEET_NOT_FOUND, SHEET_NAME_NOT_EXACT or SHEET_CATALOGUE_UNAVAILABLE (each isError) when `sheetName` cannot be shown to be a worksheet of this workbook, spelled the way it is stored. None of those is \"no changes\" either: the first lists the real sheet names, the second gives the exact spelling, and the third means existence could not be checked. Re-send with a name from the answer rather than reporting an absence.",
+    "description": "Get the changes made since the last saved version. Works on workbooks, Word documents, PowerPoint decks, PDFs, Markdown and text files, and JSON and XML files. A workbook answers with cell changes; a Word document answers with paragraph changes; a deck answers with shape changes, each naming the slide it is on; a Markdown or text file answers with paragraph changes; a JSON or XML file answers with field changes. Two modes for a workbook: (1) provide `sheetName` for the changes on a single worksheet; (2) omit `sheetName` for the file-wide view. Both show at most 200 rows per response; pass the `cursor` the previous response returned, with the same `sheetName` or none, to fetch the next page. `sheetName` and `cursor` apply to workbooks only. Answers CHANGE_HISTORY_NOT_READY (isError) while Rockhopper is still computing this file's changes. That is NOT \"no changes\" — retry after the stated interval instead of reporting an absence. Answers DOCUMENT_CHANGES_UNAVAILABLE (isError) when a change list cannot be produced for this file at all. That is also NOT \"no changes\": say the list is unavailable and offer to compare two versions instead. Never report a file as unchanged on either answer. Answers SHEET_NOT_FOUND, SHEET_NAME_NOT_EXACT or SHEET_CATALOGUE_UNAVAILABLE (each isError) when `sheetName` cannot be shown to be a worksheet of this workbook, spelled the way it is stored. None of those is \"no changes\" either: the first lists the real sheet names, the second gives the exact spelling, and the third means existence could not be checked. Re-send with a name from the answer rather than reporting an absence.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -505,11 +505,11 @@
           "description": "Platform ID of the enrolled file"
         },
         "sheetName": {
-          "description": "Filter to a specific worksheet. When set, ignores `cursor` and returns the unpaginated sheet view.",
+          "description": "Filter to a specific worksheet. Paged like the file-wide view; a cursor from one sheet is refused on another.",
           "type": "string"
         },
         "cursor": {
-          "description": "Opaque cursor from a previous response's pagination hint. Only valid with no `sheetName` (file-wide paginated mode).",
+          "description": "Opaque cursor from a previous response's pagination hint. Valid only in the mode, and for the sheet, that returned it.",
           "type": "string"
         }
       },
@@ -633,12 +633,16 @@
   {
     "name": "list_files",
     "title": "List Enrolled Files",
-    "description": "List the files the user tracks in Rockhopper — Excel workbooks and Google Sheets alike. Optionally filter by search term matching file names. This list is scoped to this ONE person and is not everything the team tracks: files this person has archived are excluded from it, and so are files nobody has added to Rockhopper yet. An archived file is still enrolled, still tracked, and still visible to teammates — archive only hides it from this person's own list, and it is restored from the archived list in the Rockhopper web app. There is no archive or restore tool here. Never report a file as missing, deleted or un-enrolled on the strength of its absence from this list.",
+    "description": "List the files the user tracks in Rockhopper — Excel workbooks and Google Sheets alike. Optionally filter by search term matching file names. Results are PAGED, at most 100 files per call: a response that ends with a cursor has more files past it. This list is scoped to this ONE person and is not everything the team tracks: files this person has archived are excluded from it, and so are files nobody has added to Rockhopper yet. An archived file is still enrolled, still tracked, and still visible to teammates — archive only hides it from this person's own list, and it is restored from the archived list in the Rockhopper web app. There is no archive or restore tool here. Never report a file as missing, deleted or un-enrolled on the strength of its absence from this list.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "search": {
           "description": "Search term to filter file names",
+          "type": "string"
+        },
+        "cursor": {
+          "description": "Cursor from the previous response's more-files line, passed back unchanged to read the next page. Omit for the first page.",
           "type": "string"
         }
       },
@@ -760,7 +764,7 @@
         },
         "versionInternalId": {
           "type": "integer",
-          "exclusiveMinimum": 0,
+          "minimum": 1,
           "maximum": 9007199254740991,
           "description": "Required. Internal ID of the file version the reply is scoped to. Typically the live version or the same version as the parent comment."
         }
@@ -890,7 +894,7 @@
   {
     "name": "search_files",
     "title": "Search Files",
-    "description": "Search enrolled files by name (default), comment text, version descriptions, or all of the above. Returns matching files with their metadata including uncommitted change status. Only files ALREADY added to Rockhopper are searched, and matching is by name substring — so a file that does not appear here is very likely one that has never been added, not one that does not exist. When nothing matches, or when the match does not look like the file the user described, call `search_drive_files` — it looks across the user's OneDrive and SharePoint, or their Google Drive, including files Rockhopper has never seen. Confirm the pick with the user there, then `enroll_file`. A file this person ARCHIVED is also absent from these results: archive is a per-person hide, the file is still enrolled and still visible to teammates, and it is restored from the archived list in the Rockhopper web app. No tool here archives or restores.",
+    "description": "Search enrolled files by name (default), comment text, version descriptions, or all of the above. Returns matching files with their metadata including uncommitted change status. Results are PAGED, at most 100 files per call: a response that ends with a cursor has more files past it. Only files ALREADY added to Rockhopper are searched, and matching is by name substring — so a file that does not appear here is very likely one that has never been added, not one that does not exist. When nothing matches, or when the match does not look like the file the user described, call `search_drive_files` — it looks across the user's OneDrive and SharePoint, or their Google Drive, including files Rockhopper has never seen. Confirm the pick with the user there, then `enroll_file`. A file this person ARCHIVED is also absent from these results: archive is a per-person hide, the file is still enrolled and still visible to teammates, and it is restored from the archived list in the Rockhopper web app. No tool here archives or restores.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -907,6 +911,10 @@
             "versions",
             "all"
           ]
+        },
+        "cursor": {
+          "description": "Cursor from the previous response's more-files line, passed back unchanged to read the next page. Omit for the first page.",
+          "type": "string"
         }
       },
       "required": [

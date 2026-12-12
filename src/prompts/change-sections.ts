@@ -24,7 +24,7 @@ export function changeSummarySection(read: FileChangesRead): string {
       // KI-097 / ENG-4346 — the prompt reads the UNSCOPED first page, so
       // `totalCount` is a file total; the preview uses up to 20 rows of it.
       const rows = read.kind === 'spreadsheet' ? read.page.changes : read.changes;
-      const total = read.kind === 'spreadsheet' ? read.page.totalCount : rows.length;
+      const total = read.kind === 'spreadsheet' ? read.page.totalCount : read.totalCount;
       // ENG-6917 — the tool's shared row vocabulary, never a prompt-local copy,
       // so a structural row (a sheet moved, a row inserted) is NAMED rather
       // than printed as a raw cell edit.
@@ -52,6 +52,6 @@ export function changeCountLine(read: FileChangesRead): string {
     case 'spreadsheet':
       return `## Unattributed Changes: ${read.page.totalCount}`;
     case 'spreadsheet_sheet':
-      return `## Unattributed Changes: ${read.changes.length}`;
+      return `## Unattributed Changes: ${read.totalCount}`;
   }
 }

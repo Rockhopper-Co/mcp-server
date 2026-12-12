@@ -10,33 +10,34 @@ MCP (Model Context Protocol) server for Rockhopper. Lets AI tools like Claude, C
 
 ## Authentication
 
-The server supports two auth modes. **OAuth (recommended)** is the default — no token to copy and paste. **PAT** stays available for headless scenarios.
+The server supports two ways to sign in. **Browser sign-in (recommended)** is the default — no token to copy and paste. A **Personal Access Token** stays available for headless setups.
 
-### OAuth (recommended)
+### Browser sign-in (recommended)
 
-On first launch, the server prints a short verification code to stderr and a URL to visit. Sign in once in your browser — the resulting bearer token is stored in your OS keychain (Keychain on macOS, Credential Manager on Windows, libsecret on Linux). Subsequent launches pick the token up silently.
-
-Nothing to configure — just launch the server with no `ROCKHOPPER_TOKEN` set:
+Nothing to configure — launch the server with no `ROCKHOPPER_TOKEN` set:
 
 ```bash
 npx @rockhopper-co/mcp-server
 ```
 
-You'll see (on stderr):
+Until you sign in, the server offers one tool, `sign_in`. Ask your AI tool to sign in to Rockhopper. It calls `sign_in` and shows you a link and a short code, like this:
 
 ```
-Rockhopper — sign in to authorize this MCP client.
-Open: https://app.rockhopper.co/device?user_code=ABCD2345
-(or visit https://app.rockhopper.co/device and enter code: ABCD2345)
+Open this link and approve the request:
+https://app.rockhopper.co/device?user_code=ABCD2345
+
+If the page asks for a code, enter: ABCD2345
 ```
 
-Tokens default to a 60-minute lifetime. When yours expires, the next launch silently re-runs the device flow.
+Open the link, sign in to Rockhopper and approve. Rockhopper's tools then appear in your AI tool. If they do not, restart the Rockhopper server in your AI tool: the sign-in is saved in your OS keychain (Keychain on macOS, Credential Manager on Windows, libsecret on Linux), so later launches start signed in.
+
+A sign-in lasts 60 minutes. After that, restart the server and ask your AI tool to sign in again.
 
 > **Linux**: requires `libsecret` to be installed (`apt-get install libsecret-1-dev` on Debian/Ubuntu, `dnf install libsecret` on Fedora). If unavailable, fall back to the PAT path below.
 
 ### Personal Access Token (headless / CI)
 
-For non-interactive setups, generate a PAT in the Rockhopper web app under **Settings > Personal Access Tokens** (`read-only` or `read-write` scope) and set it as `ROCKHOPPER_TOKEN`. PATs take precedence over OAuth — if `ROCKHOPPER_TOKEN` is set, the device-grant flow is skipped.
+For non-interactive setups, generate a PAT in the Rockhopper web app under **Settings > Personal Access Tokens** (`read-only` or `read-write` scope) and set it as `ROCKHOPPER_TOKEN`. A PAT takes precedence: when `ROCKHOPPER_TOKEN` is set, the server starts signed in and never offers `sign_in`.
 
 ## Setup
 
@@ -82,7 +83,7 @@ Add to `claude_desktop_config.json` (Settings → Developer → Edit Config):
 }
 ```
 
-Leave `ROCKHOPPER_TOKEN` out to use OAuth (recommended). Set it if you want PAT auth instead.
+Leave `ROCKHOPPER_TOKEN` out to use browser sign-in (recommended). Set it if you want PAT auth instead.
 
 #### Cursor
 
@@ -106,7 +107,7 @@ Add to `.cursor/mcp.json` in your project:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `ROCKHOPPER_TOKEN` | No | — | Personal Access Token (starts with `rh_pat_`). When unset, OAuth device-grant flow runs on first launch. |
+| `ROCKHOPPER_TOKEN` | No | — | Personal Access Token (starts with `rh_pat_`). When unset, the server starts with the `sign_in` tool until you sign in through your browser. |
 | `ROCKHOPPER_API_URL` | No | `https://api.rockhopper.co` | Rockhopper API base URL |
 | `ROCKHOPPER_MCP_LOG_DIR` | No | `~/.rockhopper/mcp-server/` | Directory for the local diagnostic logfile (see below). |
 | `ROCKHOPPER_MCP_LOG_DISABLE` | No | — | Set truthy (`1` / `true`) to disable local diagnostic logging entirely. |
