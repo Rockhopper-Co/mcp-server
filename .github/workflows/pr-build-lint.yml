@@ -16,7 +16,7 @@ name: PR build and lint
 # WHAT RUNS HERE. Any head into `dev`, with the default event types. There is no
 # job-level `if:`, so the check never shows SKIPPED. On an `epic/**` -> `dev`
 # pull request it runs alongside the full suite; that overlap costs seconds.
-# `runs-on` stays GitHub-hosted. The `epic/**` push/pull-request gate
+# `runs-on` stays GitHub-hosted. The `epic/**` pull-request gate
 # (`epic-branch.yml`), publishing and the gate workflows are unchanged.
 #
 # ENG-10145 — PLAN 131 (static quality gates) RULING Q1: the new code-quality
