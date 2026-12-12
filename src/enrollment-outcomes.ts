@@ -5,6 +5,7 @@
  * no caller's import changed.
  */
 
+import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 import { RockhopperApiError } from './api-client.js';
 import type { EnrollOutcome } from './enrollment.js';
 import type { ServerEnrollmentOutcome } from './types.js';
@@ -157,9 +158,7 @@ export function classifyEnrollmentFailure(error: unknown): ClassifiedFailure {
           'has not approved Rockhopper yet. Microsoft only lets a Microsoft ' +
           '365 administrator approve this — the user cannot grant it ' +
           'themselves, and connecting or signing in again will not change ' +
-          'the answer. Ask them to send their IT administrator to ' +
-          'https://docs.rockhopper.co/it-setup/approve-file-access, which ' +
-          'has the approval link and what it grants. Nothing was changed, ' +
+          `the answer. ${ADMIN_CONSENT_STEPS} Nothing was changed, ` +
           'and retrying will not help.',
       };
     case ACCESS_UNPROVEN:

@@ -83,14 +83,14 @@ describe('search_drive_files with provider smartsheet', () => {
       totalCount: 1,
       items: [SHEET],
     });
-    api.listEnrolledFiles.mockResolvedValue([
+    api.listEnrolledFiles.mockResolvedValue({ files: [
       {
         internalId: 5,
         platformId: SHEET.id,
         fileType: 'smartsheet_sheet',
         name: SHEET.name,
       },
-    ]);
+    ], hasMore: false, nextCursor: null });
     const result = await handler(api, 'search_drive_files')({
       query: 'forecast',
       provider: 'smartsheet',
@@ -191,9 +191,9 @@ describe('list_unenrolled_files with provider smartsheet', () => {
         REPORT,
       ],
     });
-    api.listEnrolledFiles.mockResolvedValue([
+    api.listEnrolledFiles.mockResolvedValue({ files: [
       { internalId: 1, platformId: '9', fileType: 'smartsheet_sheet', name: 'x' },
-    ]);
+    ], hasMore: false, nextCursor: null });
     const result = await handler(api, 'list_unenrolled_files')({
       provider: 'smartsheet',
     });

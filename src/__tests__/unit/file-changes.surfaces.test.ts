@@ -172,7 +172,7 @@ describe('ENG-6431 — a workbook still reads the paginated spreadsheet lane', (
     expect(api.getDocumentChanges).not.toHaveBeenCalled();
     expect(text).toContain('## Unattributed Changes (1 total)');
     expect(text).toContain(
-      '- **Sheet1!A1** (value): {"v":1} → {"v":2} — by ms-user-1 — 2026-01-01T00:00:00Z',
+      '- **Sheet1!A1** (value): 1 → 2 — by ms-user-1 — 2026-01-01T00:00:00Z',
     );
   });
 

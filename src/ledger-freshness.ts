@@ -5,6 +5,7 @@ import {
   type CompletenessProbe,
 } from './not-ready.js';
 import { billingRefusalCodeOf } from './billing-refusal.js';
+import { isRateLimited } from './rate-limit.js';
 
 /**
  * ENG-7243 — "is the history I am about to print complete?", for the two
@@ -118,6 +119,8 @@ export async function foldFreshness(
     // A coded billing refusal is the caller's real answer too, as in
     // `not-ready.ts!assertChangeHistoryComplete`: never `updating`.
     if (billingRefusalCodeOf(err) !== null) throw err;
+    // ENG-10586: a rate limit is the caller's answer too, never `updating`.
+    if (isRateLimited(err)) throw err;
     const seconds = (err as { retryAfterSeconds?: unknown } | null)
       ?.retryAfterSeconds;
     const fromCause = (err as { cause?: { retryAfterSeconds?: unknown } } | null)
