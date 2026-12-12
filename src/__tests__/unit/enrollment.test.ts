@@ -52,9 +52,10 @@ describe('classifyEnrollmentFailure', () => {
     const blocked = classifyEnrollmentFailure(err(403, 'ADMIN_CONSENT_REQUIRED'));
     expect(blocked.outcome).toBe('admin_approval_required');
     expect(blocked.message).toContain('administrator');
-    expect(blocked.message).toContain(
-      'https://docs.rockhopper.co/it-setup/approve-file-access',
-    );
+    expect(blocked.message).toContain('In the Microsoft Entra admin center, open Enterprise applications.');
+    expect(blocked.message).toContain('Select Rockhopper Inc., then Permissions.');
+    expect(blocked.message).toContain('Choose Grant admin consent');
+    expect(blocked.message).toContain('Global Administrator or Privileged Role Administrator');
     expect(blocked.message).not.toContain('connect_microsoft');
     expect(blocked.message).toContain('retrying will not help');
   });
