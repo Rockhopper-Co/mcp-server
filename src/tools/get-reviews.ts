@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import { displayUserName } from '../user-display-name.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
@@ -116,7 +117,7 @@ export function registerGetReviewsTool(
           content: [
             {
               type: 'text',
-              text: `Failed to get reviews: ${error instanceof Error ? error.message : String(error)}`,
+              text: readFailureText('get reviews', error),
             },
           ],
           isError: true,

@@ -52,7 +52,7 @@ const REVIEWER_ID_ERROR =
 
 const reviewerIdSchema = z.union(
   [
-    z.number().int().positive(),
+    z.number().int().min(1),
     z.string().regex(UUID_TEXT, REVIEWER_ID_ERROR),
   ],
   { error: REVIEWER_ID_ERROR },

@@ -27,5 +27,5 @@ import type { AuthSource } from './resolve-auth.js';
 export function remediationFor(source: AuthSource): string {
   return source === 'pat'
     ? 'Create a new Personal Access Token in Rockhopper Settings and restart this MCP server.'
-    : 'Restart this MCP server — it will run the browser sign-in again.';
+    : 'Restart this MCP server, then ask your AI tool to sign in to Rockhopper again.';
 }

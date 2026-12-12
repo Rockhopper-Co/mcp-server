@@ -32,7 +32,7 @@ import {
  * `ToolCallback` union. On a handler throw we log then re-throw — behavior
  * (the error surfacing to the SDK) is preserved.
  */
-function installCorrelationScope(
+export function installCorrelationScope(
   server: McpServer,
   telemetry?: ToolTelemetrySink,
 ): void {
@@ -147,6 +147,15 @@ export interface CreateServerOptions extends RegisterToolsOptions {
   telemetry?: ToolTelemetrySink;
 }
 
+/**
+ * ENG-2883: tell the API client which app connected, read when a request is
+ * made because `clientInfo` arrives with `initialize`, after this runs.
+ * Shared with the stdio sign-in server (ENG-5867) so both read it one way.
+ */
+export function reportConnectedApp(apiClient: ApiClient, server: McpServer): void {
+  apiClient.setClientToolProvider(() => server.server.getClientVersion());
+}
+
 export function createServer(
   apiClient: ApiClient,
   options?: CreateServerOptions,
@@ -178,7 +187,7 @@ export function createServer(
   // connected. A PROVIDER, not a value: `clientInfo` arrives with the client's
   // `initialize` and does not exist yet at this line, so reading it here would
   // record nothing forever.
-  apiClient.setClientToolProvider(() => server.server.getClientVersion());
+  reportConnectedApp(apiClient, server);
   registerResources(server, apiClient);
   registerTools(server, apiClient, options);
   registerPrompts(server, apiClient);

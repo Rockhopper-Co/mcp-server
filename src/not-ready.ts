@@ -23,6 +23,7 @@
  */
 
 import { billingRefusalCodeOf } from './billing-refusal.js';
+import { isRateLimited } from './rate-limit.js';
 
 /** Why a change-history answer is being refused. */
 export type NotReadyReason =
@@ -246,6 +247,8 @@ export async function assertChangeHistoryComplete(
     if (isDefinitiveRejection(err)) throw err;
     // A coded billing refusal is an answer too, never "completeness unknown".
     if (billingRefusalCodeOf(err) !== null) throw err;
+    // ENG-10586: so is a rate limit; "completeness unknown" would loop.
+    if (isRateLimited(err)) throw err;
     throw new ChangeHistoryNotReadyError({
       reason: 'completeness_unknown',
       fileMsId,

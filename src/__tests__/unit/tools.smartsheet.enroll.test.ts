@@ -50,14 +50,14 @@ describe('enroll_file with provider smartsheet', () => {
 
   it('reports a sheet already in Rockhopper without writing', async () => {
     const api = createMockApiClient();
-    api.listEnrolledFiles.mockResolvedValue([
+    api.listEnrolledFiles.mockResolvedValue({ files: [
       {
         internalId: 5,
         platformId: SHEET.id,
         fileType: 'smartsheet_sheet',
         name: SHEET.name,
       },
-    ]);
+    ], hasMore: false, nextCursor: null });
     const result = await handler(api, 'enroll_file')({
       provider: 'smartsheet',
       msId: SHEET.id,

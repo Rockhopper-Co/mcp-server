@@ -6,6 +6,16 @@ All notable changes to this project are documented here. Follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A launch with no `ROCKHOPPER_TOKEN` answers its AI tool at once** (ENG-5867).
+  It used to wait for the browser sign-in before answering, so Cursor and
+  Claude Desktop gave up, and the sign-in code went only to stderr. Until
+  sign-in the server offers one tool, `sign_in`, which returns the link and
+  code; once the person approves, Rockhopper's tools, resources and prompts
+  appear and the server sends `notifications/tools/list_changed`. A start
+  with `ROCKHOPPER_TOKEN` set is unchanged.
+
 ### Removed
 
 - **`disconnect_microsoft`, `disconnect_google` and `disconnect_smartsheet`** (ENG-9682).
@@ -34,6 +44,23 @@ All notable changes to this project are documented here. Follows
 
 ### Changed
 
+- **`list_files`, `search_files` and `rockhopper://files` say when more files exist**
+  (ENG-5868). The backend returns at most 100 files per page. Both tools take an
+  optional `cursor` and, on a full page, end with a line naming the cursor for
+  the next page; one call still reads one page. The resource returns its first
+  page and adds a plain-text part pointing at `list_files` when the list is
+  partial. `ApiClient.listEnrolledFiles` now takes an optional `cursor` and
+  returns `{ files, hasMore, nextCursor }` instead of an array.
+- **Smartsheet search and browse see sheets past the newest 100 files**
+  (ENG-10709). Whether a sheet is already in Rockhopper is now read from up to
+  five pages of 500 enrolled files, not the first 100. Past 2,500 files the
+  answer says enrolled state may be incomplete.
+- **A read with a wrong or stale id no longer reads as lost access** (ENG-5904).
+  `get_reviews`, `get_file_versions`, `get_file_comments`, `get_cell_history`,
+  `get_unattributed_changes` and `list_erp_links` answer an uncoded 403 or 404
+  with "It may not exist, or you may not have access", name the status, and
+  point at `list_files`. A 403 or 404 that carries a code, every other status,
+  and the write tools answer as before.
 - **`enroll_file` answers for the Google file an Office file in Drive became**
   (ENG-9660). Rockhopper converts an Excel, Word or PowerPoint file added from
   Google Drive to Google Sheets, Docs or Slides and tracks the converted file.

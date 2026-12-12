@@ -5,6 +5,7 @@ import {
   isPlanLocked,
 } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import {
   anchorHistoryUnavailableToolResult,
   isCellHistoryUnavailable,
@@ -177,10 +178,6 @@ export async function readSmartsheetCellHistory(
       );
     }
     if (isPlanExcludesFeature(error)) return planExcludesFeatureToolResult();
-    return refusal(
-      `Failed to get cell history: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
+    return refusal(readFailureText('get cell history', error));
   }
 }
