@@ -63,16 +63,6 @@
     },
     {
       "rule": "exports",
-      "file": "src/change-row-vocabulary.ts",
-      "anchor": "cellSide"
-    },
-    {
-      "rule": "exports",
-      "file": "src/converted-original.ts",
-      "anchor": "ConvertedOriginalError"
-    },
-    {
-      "rule": "exports",
       "file": "src/drive-search.ts",
       "anchor": "CONFIRMATION_TTL_SECONDS"
     },

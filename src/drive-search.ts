@@ -30,6 +30,7 @@ import {
   createRequestStateCodec,
   type RequestStateCodec,
 } from '@modelcontextprotocol/server';
+import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 import { RockhopperApiError, type ApiClient } from './api-client.js';
 import { GRAPH_LINK_FAILURE } from './graph-link-failure.js';
 import type { DriveSearchItem } from './types.js';
@@ -384,9 +385,7 @@ export const ADMIN_CONSENT_TEXT =
   'organisation has not approved Rockhopper yet. Microsoft only lets a ' +
   'Microsoft 365 administrator approve this — the user cannot grant it ' +
   'themselves, and connecting or signing in again will not change the ' +
-  'answer. Ask the user to send their IT administrator to ' +
-  'https://docs.rockhopper.co/it-setup/approve-file-access, which has ' +
-  'the approval link and what it grants. Everything else in Rockhopper ' +
+  `answer. ${ADMIN_CONSENT_STEPS} Everything else in Rockhopper ` +
   'keeps working meanwhile. Do not retry this search.';
 
 /**

@@ -1,6 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import {
+  CURSOR_DESCRIPTION,
+  moreFilesLine,
+  PAGED_DESCRIPTION,
+} from '../enrolled-files-page.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 /**
@@ -69,9 +74,13 @@ export function registerListFilesTool(
         "List the files the user tracks in Rockhopper — Excel workbooks and " +
         'Google Sheets alike. ' +
         'Optionally filter by search term matching file names. ' +
+        // ENG-5868: the route pages at 100; without this a model reads one
+        // page as the whole list.
+        PAGED_DESCRIPTION +
         ARCHIVE_DISCLOSURE,
       inputSchema: z.object({
         search: z.string().optional().describe('Search term to filter file names'),
+        cursor: z.string().optional().describe(CURSOR_DESCRIPTION),
       }),
       annotations: {
         readOnlyHint: true,
@@ -79,9 +88,15 @@ export function registerListFilesTool(
         openWorldHint: false,
       } satisfies ToolAnnotations,
     },
-    async ({ search }) => {
+    async ({ search, cursor }) => {
       try {
-        const files = await api.listEnrolledFiles({ search });
+        // One page per call, never a walk to the end (ENG-3384's pool
+        // starvation); the more-files line hands the next call to the model.
+        const { files, nextCursor } = await api.listEnrolledFiles({
+          search,
+          cursor,
+        });
+        const onPage = nextCursor ? ' on this page' : '';
         const summary = files
           .map(
             (f) =>
@@ -95,7 +110,8 @@ export function registerListFilesTool(
             {
               type: 'text',
               text: files.length
-                ? `Found ${files.length} file(s):\n\n${summary}`
+                ? `Found ${files.length} file(s)${onPage}:\n\n${summary}` +
+                  moreFilesLine('list_files', nextCursor)
                 : emptyAnswer(search),
             },
           ],

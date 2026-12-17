@@ -13,19 +13,17 @@
  * cannot read prints NO word — the change log draws no chip for it — rather
  * than the raw event type.
  */
+import {
+  cellSides,
+  EMPTY_SIDE,
+  rendersToNothing,
+  UNCAPTURED_SIDE,
+} from './cell-side.js';
 import type { AiLink } from './types.js';
 
-/**
- * A side that exists and renders to nothing: an emptied paragraph, a blank
- * cell. A CLAIM that the side was empty. Frontend `valueSide.ts!EMPTY_SIDE`.
- */
-export const EMPTY_SIDE = '—';
-
-/**
- * A side the ledger stored no value for. Not the same fact as an empty side.
- * Frontend `valueSide.ts!UNCAPTURED_SIDE`.
- */
-export const UNCAPTURED_SIDE = 'Not recorded';
+// The two side words live with the cell sides (ENG-5876); re-exported here,
+// where every surface already reads them.
+export { EMPTY_SIDE, UNCAPTURED_SIDE };
 
 /**
  * A document `changeKind` → its row word. `CHANGE_KIND_MEANING` gives each kind
@@ -126,10 +124,6 @@ export const SPREADSHEET_STRUCTURAL_WORDS: Readonly<
 const own = (table: Readonly<Record<string, string>>, key: string) =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 
-/** Frontend `valueSide.ts!rendersToNothing`. */
-const rendersToNothing = (value: unknown): boolean =>
-  value === null || value === undefined || !/\S/.test(String(value));
-
 /** A document kind's row word, or undefined for a kind this build cannot read. */
 export const documentChangeWord = (changeKind: string): string | undefined =>
   own(DOCUMENT_CHANGE_KIND_WORDS, changeKind);
@@ -162,22 +156,6 @@ export function documentSide(facet: { v?: unknown } | null): string {
   const value = facet?.v;
   if (value === null || value === undefined) return UNCAPTURED_SIDE;
   return rendersToNothing(value) ? EMPTY_SIDE : JSON.stringify(value);
-}
-
-/**
- * One side of a cell row. Absent → `Not recorded`; a value with nothing to
- * show in any of its display, value or formula fields → `—`; otherwise the
- * stored value as written today.
- */
-export function cellSide(value: unknown): string {
-  if (value === null || value === undefined) return UNCAPTURED_SIDE;
-  const shown =
-    typeof value === 'object'
-      ? (['w', 'formattedValue', 'v', 'f'] as const).map(
-          (key) => (value as Record<string, unknown>)[key],
-        )
-      : [value];
-  return shown.every(rendersToNothing) ? EMPTY_SIDE : JSON.stringify(value);
 }
 
 /**
@@ -248,7 +226,7 @@ function knownRowParts(
     case 'cell':
       return {
         word: c.editType ? own(SPREADSHEET_EDIT_TYPE_WORDS, c.editType) : undefined,
-        tail: `: ${cellSide(c.oldValue)} → ${cellSide(c.newValue)}`,
+        tail: `: ${cellSides(c.oldValue, c.newValue)}`,
       };
     case 'sheet_reorder':
       return {
@@ -285,7 +263,7 @@ export function formatSpreadsheetChangeRows(
         ? knownRowParts(c.changeType, c)
         : {
             word: undefined,
-            tail: `: ${cellSide(c.oldValue)} → ${cellSide(c.newValue)}`,
+            tail: `: ${cellSides(c.oldValue, c.newValue)}`,
           };
       const label = word ? ` (${word})` : '';
       // ENG-2603 — see get-versions: name first, platform id as fallback.

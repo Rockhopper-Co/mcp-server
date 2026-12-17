@@ -1,5 +1,6 @@
 import type { ApiClient } from '../api-client.js';
 import {
+  INCOMPLETE_ENROLLED_NOTICE,
   SMARTSHEET_ORG_CONNECTOR_TEXT,
   enrolledSheetIds,
   isSmartsheetConnectRequired,
@@ -120,7 +121,8 @@ export async function listUnenrolledSmartsheet(
       api.browseSmartsheet(parent),
       enrolledSheetIds(api),
     ]);
-    return text(render(listing.items, enrolled, parent));
+    const notice = enrolled.complete ? '' : INCOMPLETE_ENROLLED_NOTICE;
+    return text(render(listing.items, enrolled.names, parent) + notice);
   } catch (error) {
     if (isSmartsheetConnectRequired(error)) return text(NOT_CONNECTED, true);
     if (isSmartsheetOrgConnectorRequired(error)) {

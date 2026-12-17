@@ -41,6 +41,9 @@ const READ_TOOL_NAMES = [
   'search_drive_files',
   'list_unenrolled_files',
   'list_erp_links',
+  // ENG-10649 — the published docs, same floor: they read no tenant data.
+  'search_docs',
+  'get_doc_page',
 ];
 
 function registeredToolNames(options?: {
@@ -95,11 +98,11 @@ describe('per-capability tool registration (ENG-2212)', () => {
 
   it('falls back to the coarse scope when no capability list is supplied', () => {
     // A backend older than ENG-2211 serves `patScope` and no `patScopes`.
-    // 13 floor (7 read + 3 Microsoft + 3 Google link) + 10 write, enroll_file included
+    // 18 floor (12 read incl. search_docs and get_doc_page + 6 account link) + 12 write, enroll_file included
     // since ENG-2200 registered it and emptied PENDING_WRITE_TOOLS.
-    expect(registeredToolNames({ scope: 'read-write' })).toHaveLength(28);
-    expect(registeredToolNames({ scope: 'read-only' })).toHaveLength(16);
-    expect(registeredToolNames()).toHaveLength(16);
+    expect(registeredToolNames({ scope: 'read-write' })).toHaveLength(30);
+    expect(registeredToolNames({ scope: 'read-only' })).toHaveLength(18);
+    expect(registeredToolNames()).toHaveLength(18);
   });
 
   it('collapses duplicates rather than registering a tool twice', () => {

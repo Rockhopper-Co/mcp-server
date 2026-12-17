@@ -38,7 +38,6 @@
     "test": "vitest run",
     "test:unit": "vitest run src/__tests__/unit src/__tests__/api-client.test.ts src/__tests__/server.test.ts",
     "test:e2e": "vitest run src/__tests__/e2e",
-    "test:e2e:cov": "vitest run --config vitest.e2e.config.ts --coverage",
     "test:cov": "vitest run --coverage",
     "test:watch": "vitest",
     "generate:postman": "tsx scripts/generate-postman-collection.ts && tsx scripts/generate-postman-environments.ts",

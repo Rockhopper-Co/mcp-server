@@ -38,6 +38,7 @@
  * no build dependency on the API. `LEGACY_OUTCOME_NAME` is what keeps that
  * duplication honest in the one direction it can drift safely.
  */
+import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 
 /**
  * The four reasons a delegated Microsoft call can fail, byte-for-byte as the
@@ -144,7 +145,6 @@ export const GRAPH_LINK_FAILURE_TEXT: Readonly<
     'Rockhopper cannot see this user\'s workbooks because their organisation ' +
     'has not approved Rockhopper yet. Microsoft only lets a Microsoft 365 ' +
     'administrator approve this — the user cannot grant it themselves, and ' +
-    'connecting or signing in again will not change the answer. Ask the user ' +
-    'to send their IT administrator to ' +
-    'https://docs.rockhopper.co/it-setup/approve-file-access.' + NOT_EVIDENCE,
+    'connecting or signing in again will not change the answer. ' +
+    ADMIN_CONSENT_STEPS + NOT_EVIDENCE,
 };

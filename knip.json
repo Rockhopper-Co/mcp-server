@@ -6,8 +6,8 @@
 //
 // Plugins knip enables here, read from each plugin's `isEnabled` against package.json (knip 6.50.0
 // dist/plugins/*/index.js): eslint, github-actions, tsx, typescript and vitest among them. Their entries
-// are the files those tools load: vitest's `include` (vitest.config.ts and vitest.e2e.config.ts, both
-// under src/), the eslint and vitest configs, `tsx <file>` in package.json scripts (`dev`, `tsx watch
+// are the files those tools load: vitest's `include` (vitest.config.ts, under src/), the
+// eslint and vitest configs, `tsx <file>` in package.json scripts (`dev`, `tsx watch
 // src/cli.ts`; `generate:postman`, scripts/generate-postman-*.ts) and every `node <file>` in package.json
 // scripts and workflow `run:` lines (scripts/copy-non-ts-assets.mjs in `build`, and the tools/*.mjs gates).
 //

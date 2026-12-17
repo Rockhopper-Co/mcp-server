@@ -468,6 +468,10 @@ describe('list_unenrolled_files — the reason codes the backend really sends (E
     });
 
     expect(text).toMatch(/administrator/i);
+    expect(text).toContain('In the Microsoft Entra admin center, open Enterprise applications.');
+    expect(text).toContain('Select Rockhopper Inc., then Permissions.');
+    expect(text).toContain('Choose Grant admin consent');
+    expect(text).toContain('Global Administrator or Privileged Role Administrator');
     expect(text).not.toMatch(/has been started/i);
   });
 

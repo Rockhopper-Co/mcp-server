@@ -41,6 +41,32 @@ export const SMARTSHEET_ORG_CONNECTOR_TEXT =
   'administrator. This is NOT evidence that they have no sheets.';
 
 /**
+ * ENG-10709 — how much of `GET /enrolled-files` a Smartsheet lookup reads.
+ *
+ * The route has no file-type filter (backend `get-enrolled-file.dto.ts!
+ * GetEnrolledFileFiltersDto` on `dev`), so the sheets are found by walking its
+ * pages. Each page is the route's maximum (`MAX_ENROLLED_FILES_PAGE_SIZE`),
+ * and the walk is capped because an unbounded read of a 6,000-file corpus is
+ * what starved the backend's connection pool (ENG-3384).
+ */
+const ENROLLED_PAGE_SIZE = 500;
+const ENROLLED_PAGE_CAP = 5;
+
+/** Said wherever a sheet is marked, when the walk stopped at the cap. */
+export const INCOMPLETE_ENROLLED_NOTICE =
+  '\n\nENROLLED STATE MAY BE INCOMPLETE — Rockhopper checked only the ' +
+  `newest ${(ENROLLED_PAGE_SIZE * ENROLLED_PAGE_CAP).toLocaleString('en-US')} ` +
+  'files this user has added, so a sheet marked as not in Rockhopper may ' +
+  'already be in it.';
+
+export interface EnrolledSheets {
+  /** Sheet id to sheet name, for every sheet on the pages read. */
+  names: Map<string, string>;
+  /** False when the cap stopped the walk with pages still unread. */
+  complete: boolean;
+}
+
+/**
  * The sheets this user already has in Rockhopper, by sheet id, with names.
  *
  * Read from the enrolled-file list. That list leaves out a file the user
@@ -49,13 +75,29 @@ export const SMARTSHEET_ORG_CONNECTOR_TEXT =
  */
 export async function enrolledSheetIds(
   api: ApiClient,
-): Promise<Map<string, string>> {
-  const files = await api.listEnrolledFiles();
-  return new Map(
-    files
-      .filter((f) => f.fileType === SMARTSHEET_FILE_TYPE)
-      .map((f) => [f.platformId, f.name] as const),
-  );
+): Promise<EnrolledSheets> {
+  const names = new Map<string, string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < ENROLLED_PAGE_CAP; page++) {
+    const { files, nextCursor } = await api.listEnrolledFiles({
+      limit: ENROLLED_PAGE_SIZE,
+      cursor,
+    });
+    for (const f of files) {
+      if (f.fileType === SMARTSHEET_FILE_TYPE) names.set(f.platformId, f.name);
+    }
+    if (nextCursor === null) return { names, complete: true };
+    cursor = nextCursor;
+  }
+  return { names, complete: false };
+}
+
+/** The elicitation form with the incomplete notice added to its message. */
+export function withNotice<T extends { message: string }>(
+  form: T,
+  notice: string,
+): T {
+  return notice ? { ...form, message: form.message + notice } : form;
 }
 
 /**
@@ -103,20 +145,24 @@ export function sheetCandidate(
   };
 }
 
-/** Sheets matching `query`, and how many reports or dashboards were left out. */
+/**
+ * Sheets matching `query`, how many reports or dashboards were left out, and
+ * the incomplete notice (empty when every enrolled page was read).
+ */
 export async function searchSmartsheetSheets(
   api: ApiClient,
   query: string,
   limit: number,
-): Promise<{ items: DriveSearchItem[]; skipped: number }> {
+): Promise<{ items: DriveSearchItem[]; skipped: number; notice: string }> {
   const [listing, enrolled] = await Promise.all([
     api.searchSmartsheet(query),
     enrolledSheetIds(api),
   ]);
   const sheets = listing.items.filter((i) => i.kind === 'sheet');
   return {
-    items: sheets.slice(0, limit).map((i) => sheetCandidate(i, enrolled)),
+    items: sheets.slice(0, limit).map((i) => sheetCandidate(i, enrolled.names)),
     skipped: listing.items.filter((i) => i.kind !== 'sheet').length,
+    notice: enrolled.complete ? '' : INCOMPLETE_ENROLLED_NOTICE,
   };
 }
 

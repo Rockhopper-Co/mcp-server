@@ -1,5 +1,6 @@
 import { aiAttributionFromBody, aiAttributionSuffix } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import { aiLinksUnavailableSuffix } from '../change-row-vocabulary.js';
 import {
   anchorHistoryUnavailableToolResult,
@@ -168,7 +169,7 @@ export async function readAnchorHistory(
       content: [
         {
           type: 'text',
-          text: `Failed to get cell history: ${error instanceof Error ? error.message : String(error)}`,
+          text: readFailureText('get cell history', error),
         },
       ],
       isError: true,
