@@ -792,7 +792,8 @@ export class ApiClient {
    *
    * ENG-4311 — that field carries the backend's SCREAMING_SNAKE
    * `GraphLinkFailure` value (`NO_DELEGATED_TOKEN`, `DELEGATED_TOKEN_REJECTED`,
-   * `DELEGATED_TOKEN_UNREADABLE`, `CONSENT_REQUIRED`), never the lowercase
+   * `DELEGATED_TOKEN_UNREADABLE`, `CONSENT_REQUIRED`, `SIGN_IN_REQUIRED`),
+   * never the lowercase
    * outcome name this sentence used to quote. `list_unenrolled_files` compared
    * the lowercase one, so its guard against exactly the failure described above
    * could not fire. Read it through `graphLinkFailureFrom`, never by hand.
