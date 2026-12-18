@@ -107,7 +107,7 @@ const cell = (over: Record<string, unknown>) => ({
 describe('formatSpreadsheetChangeRows — the row word, never the change type', () => {
   it('names a cell edit by its edit type, not "cell"', () => {
     expect(formatSpreadsheetChangeRows([cell({})])).toBe(
-      '- **Sheet1!A1** (value): {"v":1,"t":"n"} → {"v":2,"t":"n"} — ' +
+      '- **Sheet1!A1** (value): 1 → 2 — ' +
         '2026-09-15T10:00:00.000Z',
     );
   });
@@ -123,7 +123,7 @@ describe('formatSpreadsheetChangeRows — the row word, never the change type', 
   it('prints NO word when the edit type is absent or unknown', () => {
     for (const editType of [null, undefined, 'teleport']) {
       expect(formatSpreadsheetChangeRows([cell({ editType })])).toBe(
-        '- **Sheet1!A1**: {"v":1,"t":"n"} → {"v":2,"t":"n"} — ' +
+        '- **Sheet1!A1**: 1 → 2 — ' +
           '2026-09-15T10:00:00.000Z',
       );
     }
@@ -132,7 +132,7 @@ describe('formatSpreadsheetChangeRows — the row word, never the change type', 
   it('prints NO word for an unknown change type, and keeps its sides', () => {
     const text = formatSpreadsheetChangeRows([cell({ changeType: 'update' })]);
     expect(text).toBe(
-      '- **Sheet1!A1**: {"v":1,"t":"n"} → {"v":2,"t":"n"} — ' +
+      '- **Sheet1!A1**: 1 → 2 — ' +
         '2026-09-15T10:00:00.000Z',
     );
     expect(text).not.toContain('update');
@@ -198,7 +198,7 @@ describe('formatSpreadsheetChangeRows — the two side words, and no third', () 
     for (const blank of ['', '  ', { v: '' }, {}, { v: null, w: ' ' }]) {
       expect(
         formatSpreadsheetChangeRows([cell({ newValue: blank })]),
-      ).toContain('{"v":1,"t":"n"} → — —');
+      ).toContain(': 1 → — —');
     }
   });
 
@@ -206,6 +206,6 @@ describe('formatSpreadsheetChangeRows — the two side words, and no third', () 
     const text = formatSpreadsheetChangeRows([
       cell({ newValue: { v: '', f: 'A2' }, oldValue: 0 }),
     ]);
-    expect(text).toContain(': 0 → {"v":"","f":"A2"} —');
+    expect(text).toContain(': 0 → =A2, formula — → =A2 —');
   });
 });

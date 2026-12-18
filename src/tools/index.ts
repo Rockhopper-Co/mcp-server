@@ -16,6 +16,7 @@ import { registerDriveSearchTool } from './drive-search.js';
 import { registerListUnenrolledFilesTool } from './list-unenrolled-files.js';
 import { registerAccountLinkTools } from './account-link.js';
 import { registerListErpLinksTool } from './erp-links.js';
+import { registerDocsTools } from './docs.js';
 import { registerWriteCommentTools } from './write-comments.js';
 import { registerWriteReviewTools } from './write-reviews.js';
 import { registerWriteVersionTools } from './write-versions.js';
@@ -143,6 +144,9 @@ export function registerTools(
   // Rockhopper's own rows, so it rides the floor; link and unlink ride
   // `files:write` (`write-files.ts`).
   registerListErpLinksTool(server, api);
+  // ENG-10649 — the published docs. Read floor: the public corpus only, no
+  // tenant data and no write, so every token may ask how Rockhopper works.
+  registerDocsTools(server, api);
 
   // Write tools — one registrar per granted family, so a token holding
   // `comments:write` alone cannot reach `discard_changes`.

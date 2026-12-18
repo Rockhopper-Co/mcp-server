@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import type { FileChat } from '../types.js';
 import { renderMentions } from '../mentions.js';
 import { commentLocation } from '../comment-location.js';
@@ -71,7 +72,7 @@ export function registerGetCommentsTool(
           content: [
             {
               type: 'text',
-              text: `Failed to get comments: ${error instanceof Error ? error.message : String(error)}`,
+              text: readFailureText('get comments', error),
             },
           ],
           isError: true,

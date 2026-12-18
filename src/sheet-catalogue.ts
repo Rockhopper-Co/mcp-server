@@ -18,7 +18,7 @@
  *
  * WHY THE CHECK IS EXACT-MATCH, WHICH IS THE ONE DECISION WORTH READING.
  * Both change reads filter on the caller's string with case-SENSITIVE
- * equality — `ledger-changes.ts!readLedgerSheet` matches the summary's
+ * equality — `ledger-sheet-page.ts!readLedgerSheetPage` matches the summary's
  * `sheetName` with `===`, and `cell-history.query.ts!sheetPredicate`
  * binds `"sheet_name" = $N`. So `project accruals` matches nothing on a
  * workbook whose sheet is `Project Accruals`, and produces the identical

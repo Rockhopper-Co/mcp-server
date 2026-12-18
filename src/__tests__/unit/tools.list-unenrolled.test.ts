@@ -468,6 +468,10 @@ describe('list_unenrolled_files — the reason codes the backend really sends (E
     });
 
     expect(text).toMatch(/administrator/i);
+    expect(text).toContain('In the Microsoft Entra admin center, open Enterprise applications.');
+    expect(text).toContain('Select Rockhopper Inc., then Permissions.');
+    expect(text).toContain('Choose Grant admin consent');
+    expect(text).toContain('Global Administrator or Privileged Role Administrator');
     expect(text).not.toMatch(/has been started/i);
   });
 
@@ -484,6 +488,32 @@ describe('list_unenrolled_files — the reason codes the backend really sends (E
     });
 
     expect(text).not.toContain('connect_microsoft');
+  });
+
+  // ENG-10933: the backend now KEEPS a link Microsoft wants a sign-in for,
+  // and records SIGN_IN_REQUIRED. An unknown code renders as no link failure,
+  // so this read the never-scanned "try again shortly" copy before.
+  it('tells a user Microsoft wants back to sign in with connect_microsoft', async () => {
+    const text = await render({
+      ...SCANNED_THEN_BROKEN,
+      lastFailureReason: 'SIGN_IN_REQUIRED',
+    });
+
+    expect(text).toContain('Microsoft needs them to sign in again');
+    expect(text).toContain('connect_microsoft');
+    expect(text).not.toMatch(/has been started/i);
+    expect(text).not.toMatch(/try again shortly/i);
+    expect(text).not.toContain('(SIGN_IN_REQUIRED)');
+  });
+
+  it('a never-scanned lane refused for sign-in gets the connect answer, not the first-scan one', async () => {
+    const text = await render({
+      ...NEVER_SCANNED_UNLINKED,
+      lastFailureReason: 'SIGN_IN_REQUIRED',
+    });
+
+    expect(text).toContain('connect_microsoft');
+    expect(text).not.toMatch(/has not finished/i);
   });
 
   it('says the stored credential could not be read, and that it is ours to fix', async () => {

@@ -17,7 +17,8 @@ import {
   mergeAiAttribution,
 } from '../../ai-attribution.js';
 import { formatDocumentChanges } from '../../document-changes.js';
-import { readLedgerPage, readLedgerSheet } from '../../ledger-changes.js';
+import { readLedgerPage } from '../../ledger-changes.js';
+import { readLedgerSheetPage } from '../../ledger-sheet-page.js';
 import { changeSummarySection } from '../../prompts/change-sections.js';
 import { formatAnchorHistory } from '../../tools/anchor-history-read.js';
 import { cellHistoryLine } from '../../tools/cell-history-read.js';
@@ -250,7 +251,7 @@ describe('withheld AI attribution — the ledger compare reads', () => {
     // The backend's own wire shape, never the client's internal union.
     expect(read.aiAttribution).toBe('plan_locked');
     expect(read.lockedFrom).toBe(DATE);
-    const sheetRead = await readLedgerSheet(api as never, 11, 'Sheet1');
+    const sheetRead = await readLedgerSheetPage(api as never, 11, 'Sheet1');
     expect(sheetRead.changes).toHaveLength(1);
     expect(sheetRead.aiAttribution).toEqual({ kind: 'withheld_from', lockedFrom: DATE });
   });
@@ -274,6 +275,9 @@ describe('withheld AI attribution — the change-summary prompt section', () => 
       file,
       sheetName: 'Sheet1',
       changes: [],
+      nextCursor: null,
+      totalCount: 0,
+      shownBefore: 0,
       aiLinksAvailable: true,
       aiAttribution: { kind: 'withheld_all' },
     });

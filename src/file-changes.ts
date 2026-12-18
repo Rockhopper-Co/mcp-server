@@ -8,18 +8,10 @@ import {
   documentChangesUnavailableToolResult,
   type DocumentChangesUnavailableReason,
 } from './document-changes.js';
-import type { AiAttribution } from './ai-attribution.js';
-import {
-  readLedgerPage,
-  readLedgerSheet,
-  type AttributedLedgerPage,
-} from './ledger-changes.js';
+import { readLedgerPage, type AttributedLedgerPage } from './ledger-changes.js';
+import { readLedgerSheetPage, type LedgerSheetPage } from './ledger-sheet-page.js';
 import { assertSheetExists } from './sheet-catalogue.js';
-import type {
-  EnrolledFile,
-  LinkCheckedDocumentChanges,
-  UnattributedChange,
-} from './types.js';
+import type { EnrolledFile, LinkCheckedDocumentChanges } from './types.js';
 
 /**
  * ENG-6431 — THE change read, returned as DATA, for every surface that reports
@@ -39,16 +31,8 @@ import type {
  */
 export type FileChangesRead =
   | { kind: 'spreadsheet'; file: EnrolledFile; page: AttributedLedgerPage }
-  | {
-      kind: 'spreadsheet_sheet';
-      file: EnrolledFile;
-      sheetName: string;
-      changes: UnattributedChange[];
-      /** ENG-8332 — false when the backend could not check AI links. */
-      aiLinksAvailable: boolean;
-      /** Whether the organization's plan withheld AI attribution. */
-      aiAttribution: AiAttribution;
-    }
+  // ENG-5876 — one capped page of the sheet, with its cursor.
+  | ({ kind: 'spreadsheet_sheet'; file: EnrolledFile; sheetName: string } & LedgerSheetPage)
   | { kind: 'document'; file: EnrolledFile; response: LinkCheckedDocumentChanges }
   | {
       kind: 'unavailable';
@@ -112,25 +96,20 @@ export async function readFileChanges(
 
   // ENG-6757 — both spreadsheet modes read the ledger compare routes.
   if (opts.sheetName) {
-    const { changes, aiLinksAvailable, aiAttribution } = await readLedgerSheet(
+    const page = await readLedgerSheetPage(
       api,
       file.internalId,
       opts.sheetName,
+      opts.cursor,
     );
-    // ENG-2824 / ENG-4347 — only an empty answer is ambiguous, so only it pays
-    // for the version read and then the sheet-existence check, in that order.
-    if (changes.length === 0) {
+    // ENG-2824 / ENG-4347 — only an empty FIRST page is ambiguous, so only it
+    // pays for the version read and then the sheet-existence check, in that
+    // order. A cursor was issued for a sheet the summary already listed.
+    if (page.changes.length === 0 && !opts.cursor) {
       assertEnrollmentComplete(fileMsId, await api.getFileVersions(fileMsId));
       await assertSheetExists(api, file, opts.sheetName);
     }
-    return {
-      kind: 'spreadsheet_sheet',
-      file,
-      sheetName: opts.sheetName,
-      changes,
-      aiLinksAvailable,
-      aiAttribution,
-    };
+    return { kind: 'spreadsheet_sheet', file, sheetName: opts.sheetName, ...page };
   }
 
   // ENG-4346 — `totalCount` is a FILE total only when no cursor is passed;

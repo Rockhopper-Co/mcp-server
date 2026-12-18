@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RockhopperApiError } from '../../api-client.js';
 import { registerTools } from '../../tools/index.js';
+import { readFailureText } from '../../unknown-id.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 /**
@@ -92,7 +93,7 @@ describe("a tool given an original's id after its conversion", () => {
 
     const text = (await versionsTool(api)({ fileMsId: 'someone-elses' })).content[0].text;
 
-    expect(text).toBe(`Failed to get versions: ${FORBIDDEN.message}`);
+    expect(text).toBe(readFailureText('get versions', FORBIDDEN));
     // The lookup RAN, so the unchanged text is its answer, not a skipped path.
     expect(api.getEnrollmentInfo).toHaveBeenCalledWith(['someone-elses'], 'google');
   });
@@ -105,7 +106,7 @@ describe("a tool given an original's id after its conversion", () => {
     const text = (await versionsTool(api)({ fileMsId: 'gdoc-7' })).content[0].text;
 
     expect(api.getEnrollmentInfo).toHaveBeenCalledTimes(1);
-    expect(text).toBe(`Failed to get versions: ${FORBIDDEN.message}`);
+    expect(text).toBe(readFailureText('get versions', FORBIDDEN));
   });
 
   it('makes no lookup for a refusal that carries its own code', async () => {
@@ -144,6 +145,6 @@ describe("a tool given an original's id after its conversion", () => {
     const text = (await versionsTool(api)({ fileMsId: 'orig-docx-1' })).content[0].text;
 
     expect(api.getEnrollmentInfo).toHaveBeenCalledTimes(1);
-    expect(text).toBe(`Failed to get versions: ${FORBIDDEN.message}`);
+    expect(text).toBe(readFailureText('get versions', FORBIDDEN));
   });
 });

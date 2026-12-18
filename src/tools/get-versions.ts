@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import { formatVersion } from '../version-format.js';
 import {
   assertEnrollmentComplete,
@@ -91,7 +92,7 @@ export function registerGetVersionsTool(
           content: [
             {
               type: 'text',
-              text: `Failed to get versions: ${error instanceof Error ? error.message : String(error)}`,
+              text: readFailureText('get versions', error),
             },
           ],
           isError: true,
