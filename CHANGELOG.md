@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **`list_unenrolled_files` tells a user Microsoft wants back to run `connect_microsoft`** (ENG-10933).
+  The backend now keeps a Microsoft link that hits a multi-factor or Conditional
+  Access demand and records `SIGN_IN_REQUIRED`. That code was unknown here, so the
+  tool answered "try again shortly" or "not trustworthy right now" instead of
+  asking the person to sign in again.
 - **A launch with no `ROCKHOPPER_TOKEN` answers its AI tool at once** (ENG-5867).
   It used to wait for the browser sign-in before answering, so Cursor and
   Claude Desktop gave up, and the sign-in code went only to stderr. Until
