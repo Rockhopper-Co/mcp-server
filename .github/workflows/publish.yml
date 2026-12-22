@@ -55,8 +55,9 @@ name: Publish to npm
 # behind it.
 
 on:
-  # Merges only. No `tags:` filter, and no `dev` trigger — CI runs on prod
-  # elevations only (David, 2026-07-31, Actions budget), and a `dev` publish
+  # Merges only. No `tags:` filter, and no `dev` trigger — CI ran on prod
+  # elevations only when this was written (David, 2026-07-31, Actions budget;
+  # ci.yml has run on `dev`, `staging` and `epic/**` bases too since), and a `dev` publish
   # would double the run count while the `staging` merge that follows it is
   # what the gateway actually installs.
   push:
