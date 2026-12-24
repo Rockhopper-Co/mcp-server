@@ -139,7 +139,7 @@ export function createMockApiClient(): MockApiClient {
       history: [],
       truncated: false,
     }),
-    listEnrolledFiles: vi.fn().mockResolvedValue([
+    listEnrolledFiles: vi.fn().mockResolvedValue({ files: [
       {
         internalId: 11,
         platformId: 'file-1',
@@ -156,7 +156,7 @@ export function createMockApiClient(): MockApiClient {
         name: 'Forecast.xlsx',
         hasUncommittedChanges: false,
       },
-    ]),
+    ], hasMore: false, nextCursor: null }),
     // ENG-2204 — drive discovery. Two hits whose names both match, because a
     // single hit lets a wrong flow look right: the failure being fixed picked
     // one match and reported it as fact.

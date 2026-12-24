@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { readFailureText } from '../unknown-id.js';
 import {
   buildRecordKey,
   describeKey,
@@ -75,7 +76,14 @@ export function registerListErpLinksTool(
         ]);
         return ok(renderErpLinks(links, statuses));
       } catch (error) {
-        return failed('list linked JD Edwards records', error);
+        // ENG-5904 — a read: an uncoded 403/404 is an unknown id as often
+        // as a lost access, so it says both. The writes below keep `failed`.
+        return {
+          content: [
+            { type: 'text', text: readFailureText('list linked JD Edwards records', error) },
+          ],
+          isError: true,
+        };
       }
     },
   );

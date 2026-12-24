@@ -11,7 +11,7 @@
  *   1. `backend/src/resources/graph-links/graph-link-errors.ts` — the
  *      `GraphLinkFailure` enum is SCREAMING_SNAKE, and
  *      `NoDelegatedTokenError.reason` is a required constructor argument, so
- *      it is always one of the four values below.
+ *      it is always one of the five values below.
  *   2. `backend/src/user-drive-inventory/user-drive-inventory-refresh.service.ts`
  *      passes `error.reason` — the enum value — as the recorded reason.
  *   3. `backend/src/user-drive-inventory/user-drive-sync-state.service.ts`
@@ -38,12 +38,13 @@
  * no build dependency on the API. `LEGACY_OUTCOME_NAME` is what keeps that
  * duplication honest in the one direction it can drift safely.
  */
+import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 
 /**
- * The four reasons a delegated Microsoft call can fail, byte-for-byte as the
+ * The five reasons a delegated Microsoft call can fail, byte-for-byte as the
  * backend's `GraphLinkFailure` enum writes them.
  *
- * They are NOT interchangeable. Three of the four name a different party who
+ * They are NOT interchangeable. They name different parties who
  * has to act, and collapsing them is how ENG-2614's loop happened: a user whose
  * TENANT is the blocker was handed a connect link, sent to Microsoft, refused,
  * and returned with the same link.
@@ -58,6 +59,12 @@ export const GRAPH_LINK_FAILURE = {
   DELEGATED_TOKEN_UNREADABLE: 'DELEGATED_TOKEN_UNREADABLE',
   /** The tenant has not approved Rockhopper. ONLY an administrator can act. */
   CONSENT_REQUIRED: 'CONSENT_REQUIRED',
+  /**
+   * ENG-10933 — the grant is alive, but Microsoft wants the user back: a
+   * multifactor or Conditional Access demand. The backend keeps the link and
+   * the user signs in again, which `connect_microsoft` does.
+   */
+  SIGN_IN_REQUIRED: 'SIGN_IN_REQUIRED',
 } as const;
 
 export type GraphLinkFailure =
@@ -85,7 +92,7 @@ const KNOWN: ReadonlySet<string> = new Set(Object.values(GRAPH_LINK_FAILURE));
  * keep their existing handling: a caller must not render a Graph outage as a
  * broken link, which would send the user to reconnect something that works.
  *
- * EXACT MATCH on the four. No case folding and no prefix test: a value we do
+ * EXACT MATCH on the five. No case folding and no prefix test: a value we do
  * not recognise is not "probably one of these", it is a code this package has
  * not learned about, and guessing is what put a made-up string in the
  * comparison in the first place.
@@ -103,7 +110,7 @@ export function graphLinkFailureFrom(
 /**
  * What to tell the assistant for each failure, written to be ACTED on.
  *
- * Two rules hold across all four, and both are the point of the ticket:
+ * Two rules hold across all five, and both are the point of the ticket:
  *
  *  - **No retry language.** Every one of these is stable until a person does
  *    something outside this session. "Try again shortly" is what the dead
@@ -137,6 +144,14 @@ export const GRAPH_LINK_FAILURE_TEXT: Readonly<
     'anything the user did wrong, and reconnecting repairs it — run ' +
     '`connect_microsoft`.' + NOT_EVIDENCE,
 
+  // ENG-10933: the same remedy as a missing link. Before the backend kept
+  // these links, this user's lane read DELEGATED_TOKEN_REJECTED and then
+  // NO_DELEGATED_TOKEN, and both told them to connect.
+  [GRAPH_LINK_FAILURE.SIGN_IN_REQUIRED]:
+    'Rockhopper cannot see this user\'s workbooks: Microsoft needs them to ' +
+    'sign in again, for a multi-factor or Conditional Access check. Run ' +
+    '`connect_microsoft` to sign in again.' + NOT_EVIDENCE,
+
   // No connect link, deliberately: there is nothing on the far end of one for
   // this user until an administrator acts. Mirrors `ADMIN_CONSENT_TEXT` in
   // `drive-search.ts`, which answers the same condition on the search surface.
@@ -144,7 +159,6 @@ export const GRAPH_LINK_FAILURE_TEXT: Readonly<
     'Rockhopper cannot see this user\'s workbooks because their organisation ' +
     'has not approved Rockhopper yet. Microsoft only lets a Microsoft 365 ' +
     'administrator approve this — the user cannot grant it themselves, and ' +
-    'connecting or signing in again will not change the answer. Ask the user ' +
-    'to send their IT administrator to ' +
-    'https://docs.rockhopper.co/it-setup/approve-file-access.' + NOT_EVIDENCE,
+    'connecting or signing in again will not change the answer. ' +
+    ADMIN_CONSENT_STEPS + NOT_EVIDENCE,
 };

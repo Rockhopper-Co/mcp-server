@@ -87,7 +87,7 @@ export async function resolveTarget(
     // stamps the real name from Smartsheet during the enroll, so the empty
     // name here is a placeholder that never reaches a user.
     const sheetId = (args.msId as string).trim();
-    const enrolled = await enrolledSheetIds(api);
+    const enrolled = (await enrolledSheetIds(api)).names;
     return {
       provider: 'smartsheet',
       fileId: sheetId,

@@ -30,7 +30,7 @@ interface ServerWithInfo {
 
 function createMockApiClient(): ApiClient {
   const mock = {
-    listEnrolledFiles: vi.fn().mockResolvedValue([
+    listEnrolledFiles: vi.fn().mockResolvedValue({ files: [
       {
         internalId: 1,
         platformId: 'file-abc',
@@ -39,7 +39,7 @@ function createMockApiClient(): ApiClient {
         name: 'Budget Q1.xlsx',
         hasUncommittedChanges: false,
       },
-    ]),
+    ], hasMore: false, nextCursor: null }),
     getEnrolledFile: vi.fn().mockResolvedValue({
       internalId: 1,
       platformId: 'file-abc',

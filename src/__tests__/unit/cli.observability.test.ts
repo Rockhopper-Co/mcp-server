@@ -111,7 +111,7 @@ describe('cli observability (#78 / KI-225)', () => {
     vi.doUnmock('@modelcontextprotocol/server/stdio');
   });
 
-  it('prints the generic message for an AuthResolutionError with an unmapped code, then the !resolved guard re-exits (line 78)', async () => {
+  it('prints the message of an AuthResolutionError and exits', async () => {
     vi.stubEnv('ROCKHOPPER_MCP_LOG_DISABLE', '1');
 
     class AuthResolutionError extends Error {
@@ -123,7 +123,7 @@ describe('cli observability (#78 / KI-225)', () => {
       }
     }
     vi.doMock('../../auth/resolve-auth.js', () => ({
-      resolveAuth: vi
+      resolveExistingAuth: vi
         .fn()
         .mockRejectedValue(
           new AuthResolutionError('some_unmapped_code', 'totally novel failure'),
@@ -131,14 +131,9 @@ describe('cli observability (#78 / KI-225)', () => {
       AuthResolutionError,
     }));
 
-    // First exit (line 71) is a no-op so control falls through to the
-    // `if (!resolved)` guard, whose exit (line 78) throws to end the module.
-    let calls = 0;
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((() => {
-      calls += 1;
-      if (calls >= 2) throw new Error('exit');
-      return undefined;
-    }) as never));
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('exit');
+    }) as never);
     const errorSpy = vi
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
@@ -149,16 +144,15 @@ describe('cli observability (#78 / KI-225)', () => {
       expect.stringContaining('totally novel failure'),
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(calls).toBeGreaterThanOrEqual(2);
 
     vi.doUnmock('../../auth/resolve-auth.js');
   });
 
-  it('prints a generic error and exits when resolveAuth throws a non-AuthResolutionError', async () => {
+  it('prints a generic error and exits when resolveExistingAuth throws a non-AuthResolutionError', async () => {
     vi.stubEnv('ROCKHOPPER_MCP_LOG_DISABLE', '1');
 
     vi.doMock('../../auth/resolve-auth.js', () => ({
-      resolveAuth: vi.fn().mockRejectedValue(new Error('kaboom unexpected')),
+      resolveExistingAuth: vi.fn().mockRejectedValue(new Error('kaboom unexpected')),
       AuthResolutionError: class AuthResolutionError extends Error {},
     }));
 

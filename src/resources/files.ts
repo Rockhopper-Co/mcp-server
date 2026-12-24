@@ -1,6 +1,7 @@
 import { ResourceTemplate } from '@modelcontextprotocol/server';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ApiClient } from '../api-client.js';
+import { moreFilesLine } from '../enrolled-files-page.js';
 
 export function registerFileResources(
   server: McpServer,
@@ -20,20 +21,33 @@ export function registerFileResources(
         'workspace, excluding any this person has archived. Archive is a ' +
         'per-person hide — an archived file is still enrolled and still ' +
         'visible to teammates — and it is restored from the archived list in ' +
-        'the Rockhopper web app. Same data as the `list_files` tool.',
+        'the Rockhopper web app. Same data as the `list_files` tool, and ' +
+        // ENG-5868: the route pages at 100. The resource does not page
+        // itself; a partial list says so and hands over to `list_files`.
+        'only its first page (at most 100 files): when more exist, the ' +
+        'response carries a second, plain-text part saying so and naming ' +
+        'the `list_files` call that reads the next page.',
       mimeType: 'application/json',
     },
     async (uri) => {
-      const files = await api.listEnrolledFiles();
-      return {
-        contents: [
-          {
-            uri: uri.href,
-            mimeType: 'application/json',
-            text: JSON.stringify(files, null, 2),
-          },
-        ],
+      const { files, nextCursor } = await api.listEnrolledFiles();
+      const list = {
+        uri: uri.href,
+        mimeType: 'application/json',
+        text: JSON.stringify(files, null, 2),
       };
+      // The array stays the first part, unchanged in shape, so a client that
+      // parses it keeps working; the note is a separate part.
+      if (!nextCursor) return { contents: [list] };
+      const note = {
+        uri: uri.href,
+        mimeType: 'text/plain',
+        text:
+          `PARTIAL LIST — the ${files.length} files above are the first page ` +
+          'only, not every enrolled file.' +
+          moreFilesLine('list_files', nextCursor),
+      };
+      return { contents: [list, note] };
     },
   );
 

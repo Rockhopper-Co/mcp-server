@@ -124,46 +124,6 @@ export function sheetPageRows(page: CompareSheetPage): UnattributedChange[] {
 }
 
 /**
- * Every change on one sheet: all of its `compare-sheet` pages. Empty when the
- * summary lists no sheet of that EXACT name, which is the same case-sensitive
- * equality the sheet catalogue then checks.
- *
- * ENG-8332 — and whether every read checked its AI links: false when the
- * summary or any page says it could not.
- */
-export async function readLedgerSheet(
-  api: LedgerChangeReader,
-  enrolledFileInternalId: number,
-  sheetName: string,
-): Promise<{
-  changes: UnattributedChange[];
-  aiLinksAvailable: boolean;
-  /** Whether the organization's plan withheld AI attribution on any read. */
-  aiAttribution: AiAttribution;
-}> {
-  const summary = await api.getCompareSummary(enrolledFileInternalId);
-  let aiLinksAvailable = linksChecked(summary);
-  let aiAttribution = aiAttributionFromBody(summary);
-  const sheet = summary.sheets.find((s) => s.sheetName === sheetName);
-  if (!sheet) return { changes: [], aiLinksAvailable, aiAttribution };
-  const rows: UnattributedChange[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await api.getCompareSheet(
-      enrolledFileInternalId,
-      sheet.sheetIndex,
-      summary.snapshotId,
-      cursor,
-    );
-    rows.push(...sheetPageRows(page));
-    aiLinksAvailable &&= linksChecked(page);
-    aiAttribution = mergeAiAttribution(aiAttribution, aiAttributionFromBody(page));
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-  return { changes: rows, aiLinksAvailable, aiAttribution };
-}
-
-/**
  * A file-wide page, plus whether the organization's plan withheld AI
  * attribution on the reads this call made, in the backend's own wire fields
  * (`aiAttributionWireFields`), so the changes resource serialises one shape

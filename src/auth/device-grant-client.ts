@@ -37,6 +37,15 @@ export interface DeviceTokenSuccess {
   refreshToken?: string;
 }
 
+/** What the person needs to approve this client, and how long it stays valid. */
+export interface UserCodeInfo {
+  userCode: string;
+  verificationUri: string;
+  verificationUriComplete: string;
+  /** Seconds the code stays valid, as the server issued it. */
+  expiresIn: number;
+}
+
 export interface DeviceGrantFlowOptions {
   baseUrl: string;
   clientId: string;
@@ -45,11 +54,7 @@ export interface DeviceGrantFlowOptions {
   /** Override for tests. Defaults to setTimeout-based sleep. */
   sleep?: (ms: number) => Promise<void>;
   /** Called once with the user code + verification URI. Defaults to stderr. */
-  onUserCode?: (info: {
-    userCode: string;
-    verificationUri: string;
-    verificationUriComplete: string;
-  }) => void;
+  onUserCode?: (info: UserCodeInfo) => void;
 }
 
 export class DeviceGrantError extends Error {
@@ -70,11 +75,7 @@ export class DeviceGrantError extends Error {
 const DEFAULT_SLEEP = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const DEFAULT_ON_USER_CODE = (info: {
-  userCode: string;
-  verificationUri: string;
-  verificationUriComplete: string;
-}) => {
+const DEFAULT_ON_USER_CODE = (info: UserCodeInfo) => {
   process.stderr.write(
     '\nRockhopper — sign in to authorize this MCP client.\n' +
       `Open: ${info.verificationUriComplete}\n` +
@@ -200,6 +201,7 @@ export async function runDeviceGrantFlow(
     userCode: code.userCode,
     verificationUri: code.verificationUri,
     verificationUriComplete: code.verificationUriComplete,
+    expiresIn: code.expiresIn,
   });
 
   let intervalMs = code.interval * 1000;
