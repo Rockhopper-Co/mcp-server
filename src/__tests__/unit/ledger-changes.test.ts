@@ -201,3 +201,38 @@ describe('ENG-6757 — the row mapping', () => {
     ).rejects.toThrow('Invalid cursor');
   });
 });
+
+/**
+ * ENG-4338 — the file-wide view answered "No unattributed changes found" for a
+ * file whose sheet view held 17, because the two modes ran two legacy queries
+ * with different filters. Since ENG-6757 both read the same compare routes;
+ * this pins the outcome by identity, not by count: every row a sheet view
+ * serves is in the file-wide view, and the file-wide view holds nothing else
+ * except the sheet-level rows no single sheet owns.
+ */
+describe('ENG-4338 — file-wide and per-sheet modes serve the same rows', () => {
+  const SHEET_LEVEL = new Set(['sheet_add', 'sheet_delete', 'sheet_rename', 'sheet_reorder']);
+  const key = (c: { sheetName: string; changeType: string; cellAddress: string }) =>
+    `${c.sheetName}|${c.changeType}|${c.cellAddress}`;
+
+  it('the union of every sheet view equals the file-wide rows, row by row', async () => {
+    serveGolden();
+    const fileWide = await readFileChanges(api(), 'file-1', {});
+    if (fileWide.kind !== 'spreadsheet') throw new Error(`file-wide read was ${fileWide.kind}`);
+    const onSheets = fileWide.page.changes.filter((c) => !SHEET_LEVEL.has(c.changeType));
+    const fileWideOnSheets = onSheets.map(key);
+
+    const bySheet: string[] = [];
+    for (const sheetName of new Set(onSheets.map((c) => c.sheetName))) {
+      const read = await readFileChanges(api(), 'file-1', { sheetName });
+      if (read.kind !== 'spreadsheet_sheet') throw new Error(`sheet read was ${read.kind}`);
+      bySheet.push(...read.changes.map(key));
+    }
+
+    // Positive control: both views hold rows, so equality is not two empties.
+    expect(bySheet).toHaveLength(5);
+    const sorted = (keys: string[]) =>
+      [...keys].sort((a, b) => a.localeCompare(b));
+    expect(sorted(bySheet)).toEqual(sorted(fileWideOnSheets));
+  });
+});
