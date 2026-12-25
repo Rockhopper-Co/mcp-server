@@ -231,7 +231,8 @@ describe('ENG-4338 — file-wide and per-sheet modes serve the same rows', () =>
 
     // Positive control: both views hold rows, so equality is not two empties.
     expect(bySheet).toHaveLength(5);
-    const sorted = (keys: string[]) => [...keys].sort((a, b) => a.localeCompare(b));
+    const sorted = (keys: string[]) =>
+      [...keys].sort((a, b) => a.localeCompare(b));
     expect(sorted(bySheet)).toEqual(sorted(fileWideOnSheets));
   });
 });
