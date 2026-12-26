@@ -7,7 +7,8 @@ export type StrictSurface = 'mcp' | 'gateway';
  *
  * Rollout order, in code on purpose: no setting changes it. Turn one on only
  * when the backend's `validation.dropped_fields` log has no line for that
- * surface over at least one full day of normal use. A surface that still sends
+ * surface over at least one full day of normal use. The log
+ * calls `mcp` `mcp-server`, and `gateway` `mcp-gateway`. A surface that still sends
  * an extra field would have that write refused every time.
  */
 export const STRICT_SURFACES: Readonly<Record<StrictSurface, boolean>> = {
