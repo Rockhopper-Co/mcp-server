@@ -6,8 +6,15 @@ const { version } = createRequire(import.meta.url)('../../../package.json') as {
   version: string;
 };
 
+type Send = (
+  url: string,
+  init: { headers: Record<string, string> },
+) => Promise<Response>;
+
 const answer = (status: number, body: unknown) =>
-  vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  vi
+    .fn<Send>()
+    .mockResolvedValue(new Response(JSON.stringify(body), { status }));
 
 const clientFor = (surface?: string) =>
   new ApiClient({
@@ -20,7 +27,7 @@ const identitySent = async (surface?: string): Promise<string | undefined> => {
   const fetchSpy = answer(200, { internalId: 1 });
   vi.stubGlobal('fetch', fetchSpy);
   await clientFor(surface).getMe();
-  const init = fetchSpy.mock.calls[0][1] as { headers: Record<string, string> };
+  const [, init] = fetchSpy.mock.calls[0];
   return init.headers['X-Rockhopper-Client'];
 };
 
@@ -79,14 +86,14 @@ describe('a version the backend refuses as too old', () => {
       'fetch',
       answer(426, { code: 'UPGRADE_REQUIRED', message: MESSAGE }),
     );
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((): never => {
       throw new Error('exit');
-    }) as never);
+    });
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(import('../../cli.js')).rejects.toThrow('exit');
 
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(errorSpy.mock.calls).toEqual([[`Error: ${MESSAGE}`]]);
+    expect(errorSpy).toHaveBeenCalledExactlyOnceWith(`Error: ${MESSAGE}`);
   });
 });
