@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **`rename_file`, `resolve_comment`, `approve_review` and `unlink_erp_record`
+  state `destructiveHint: true`** (ENG-11269). Each changes or removes an
+  existing record, and the MCP specification reserves `false` for tools that
+  only add.
 - **`list_unenrolled_files` tells a user Microsoft wants back to run `connect_microsoft`** (ENG-10933).
   The backend now keeps a Microsoft link that hits a multi-factor or Conditional
   Access demand and records `SIGN_IN_REQUIRED`. That code was unknown here, so the
