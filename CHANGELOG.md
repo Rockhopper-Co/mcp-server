@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **A version Rockhopper no longer accepts says so** (ENG-11106). Every request now
+  names the package version. When Rockhopper refuses it as too old, the tool, or
+  the launch, answers with the version to update to instead of a raw HTTP error.
 - **`list_unenrolled_files` tells a user Microsoft wants back to run `connect_microsoft`** (ENG-10933).
   The backend now keeps a Microsoft link that hits a multi-factor or Conditional
   Access demand and records `SIGN_IN_REQUIRED`. That code was unknown here, so the
