@@ -474,7 +474,7 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
     "annotations": {
-      "destructiveHint": false,
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
