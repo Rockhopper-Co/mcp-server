@@ -220,7 +220,7 @@ export function registerWriteCommentTools(
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         // Resolving updates the Rockhopper row only (`PATCH /file-chat/:id`).
         openWorldHint: false,

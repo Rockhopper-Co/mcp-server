@@ -158,7 +158,7 @@ export function registerWriteReviewTools(
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         // Review rows and notifications are Rockhopper's own.
         openWorldHint: false,
