@@ -229,6 +229,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # ENG-11114: the deploy gate and its restart. Needs Node only.
+      - name: Test the deploy gate
+        run: node --test scripts/*.node-test.mjs
       - run: npm ci
       - run: npm run typecheck
       # TODO(mcp): wire eslint (scope creep deferred from GA push); see issue tracker.

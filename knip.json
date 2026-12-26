@@ -24,7 +24,9 @@
     // `node --test` suites: package.json `lint:findings-baseline` and `lint:quality-gate-specs`. Named here
     // because the Node.js plugin is off (below).
     "tools/findings-baseline/*.test.mjs",
-    "tools/quality-gates/*.test.mjs"
+    "tools/quality-gates/*.test.mjs",
+    // `node --test scripts/*.node-test.mjs` in .github/workflows/ci.yml: the deploy gate (ENG-11114).
+    "scripts/*.node-test.mjs"
   ],
   // OFF. Knip's Node.js plugin is always enabled, and once any package.json script runs `node --test`
   // (`lint:findings-baseline` and `lint:quality-gate-specs` do) it makes every file matching

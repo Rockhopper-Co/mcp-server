@@ -111,6 +111,21 @@ jobs:
           registry-url: https://registry.npmjs.org/
           cache: npm
 
+      # ENG-11114: does the backend this channel talks to have what this version
+      # cannot run without (required-capabilities.json)? If not, wait, then fail
+      # here. `latest` is for production; every other ref publishes a `staging`
+      # prerelease, so it asks staging. No bypass.
+      #
+      # 2700 s: the slowest production backend release measured on 2026-12-26
+      # served 1587 s after its merge. A publish has no 30-minute limit, so it can
+      # outlast that. restart-stopped-publish.yml starts a stopped run again; it
+      # finds the two checks by the start of their names.
+      - name: Backend gate, before the build
+        id: gate_before
+        env:
+          BACKEND_OF: ${{ github.ref == 'refs/heads/main' && 'main' || 'staging' }}
+        run: node scripts/check-backend-capabilities.mjs --branch "$BACKEND_OF" --wait 2700
+
       # Trusted Publishing (OIDC) requires npm CLI >= 11.5.1.
       # The npm bundled with the Node that .nvmrc resolves to is not guaranteed
       # to be >= 11.5.1, so upgrade explicitly.
@@ -261,6 +276,14 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: npm publish --dry-run --access public --tag "${{ steps.target.outputs.dist_tag }}"
 
+      # ENG-11114: again, with nothing between this and the publish: the backend
+      # may have rolled back, and an npm version cannot be taken back.
+      - name: Backend gate, just before the publish
+        id: gate_last
+        env:
+          BACKEND_OF: ${{ github.ref == 'refs/heads/main' && 'main' || 'staging' }}
+        run: node scripts/check-backend-capabilities.mjs --branch "$BACKEND_OF" --wait 180
+
       # Trusted Publishing: no NPM_TOKEN. npm CLI exchanges the GitHub OIDC
       # token for a short-lived registry credential automatically, and
       # provenance is implied (cannot be disabled). Provenance is also what
@@ -269,3 +292,32 @@ jobs:
       - name: Publish to npm (Trusted Publishing + provenance)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         run: npm publish --access public --tag "${{ steps.target.outputs.dist_tag }}"
+
+      # ENG-11114: every stop raises an alert. The role may publish to one alerts
+      # topic and do nothing else. Its name and the topic's are repository
+      # variables because this repository is public. Until they are set, the last
+      # step says that nobody was told; the run is red either way.
+      - name: Sign in to raise the alert
+        id: alert_role
+        if: ${{ failure() && (steps.gate_before.outcome == 'failure' || steps.gate_last.outcome == 'failure') }}
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ALERT_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Raise the alert
+        if: ${{ failure() && (steps.gate_before.outcome == 'failure' || steps.gate_last.outcome == 'failure') }}
+        env:
+          SIGNED_IN: ${{ steps.alert_role.outcome }}
+          TOPIC_ARN: ${{ vars.DEPLOY_ALERT_TOPIC_ARN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$SIGNED_IN" != success ] || [ -z "$TOPIC_ARN" ]; then
+            echo "::error::NO ALERT WAS SENT: this run could not sign in to send one (DEPLOY_ALERT_ROLE_ARN, DEPLOY_ALERT_TOPIC_ARN). The publish is stopped and nobody was told."
+            exit 1
+          fi
+          aws sns publish --topic-arn "$TOPIC_ARN" \
+            --subject "[Deploy stopped] mcp-server $GITHUB_REF_NAME" \
+            --message "The npm package was not published: the backend cannot serve it yet. The run says what is missing: $RUN_URL. It starts again by itself when the backend can."
