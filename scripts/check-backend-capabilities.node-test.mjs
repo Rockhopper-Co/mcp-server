@@ -66,13 +66,25 @@ test("a name missing for the whole wait: stop, and name it", async () => {
   assert.match(r.last, /^BACKEND_GATE=STOPPED .*does not have files\.tags/);
   assert.doesNotMatch(r.last, /files\.titles/);
   assert.ok(r.now <= 10 * MINUTE, "it must stop inside the wait it was given");
-  assert.ok(r.now > 9 * MINUTE, "it must use the wait it was given");
+  assert.ok(r.now > 8 * MINUTE, "it must use the wait it was given");
 });
 
 test("two builds in one window: not ready, even when both have the name", async () => {
   const r = await gate({ answer: (n) => has(n % 2 ? OLD : NEW, "files.titles") });
   assert.equal(r.code, 1);
   assert.match(r.last, /two builds are answering/);
+});
+
+// The defect: the last look runs past the wait, Amplify kills the build at its
+// limit, and nothing in the log says that it only needs starting again.
+test("a last look that sees the problem late still ends inside the wait", async () => {
+  const r = await gate({
+    answer: (n) => (n % SAMPLES === SAMPLES - 1 ? has(OLD) : has(NEW, "files.titles")),
+    waitMs: 3 * MINUTE,
+  });
+  assert.equal(r.code, 1);
+  assert.ok(r.asked > SAMPLES, "it must look more than once");
+  assert.ok(r.now <= 3 * MINUTE, `it took ${r.now / 1000} s`);
 });
 
 test("one old container among many is seen", async () => {

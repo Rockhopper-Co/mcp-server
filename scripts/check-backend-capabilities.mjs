@@ -37,9 +37,15 @@ export const BACKENDS = new Map([
   ["staging", "https://staging-api.rockhopper.co/compatibility"],
 ]);
 
-/** Ten samples: while half the containers are old, all ten agree 1 time in 512. */
+/**
+ * Ten samples over 54 s, to meet an old container during a backend rollout.
+ * This lowers the risk and does not remove it: production's load balancer sends
+ * each request to the container with the least work, so a busy old one can be
+ * missed. The second check, after the build, looks again some minutes later.
+ */
 export const SAMPLES = 10;
-const BETWEEN_SAMPLES_MS = 3_000;
+const BETWEEN_SAMPLES_MS = 6_000;
+const WINDOW_MS = (SAMPLES - 1) * BETWEEN_SAMPLES_MS;
 export const WAIT_BETWEEN_MS = 15_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -140,7 +146,8 @@ export async function runGate({ branch, required, waitMs, ask, pause, clock, log
       log(`BACKEND_GATE=PASSED build ${build} has ${required.join(", ")}.`);
       return 0;
     }
-    if (clock() + WAIT_BETWEEN_MS > deadline) {
+    // The next look must also end inside the wait: a build has a time limit.
+    if (clock() + WAIT_BETWEEN_MS + WINDOW_MS > deadline) {
       log(`BACKEND_GATE=STOPPED nothing was published and the live client is unchanged: ${problem}.`);
       return 1;
     }
