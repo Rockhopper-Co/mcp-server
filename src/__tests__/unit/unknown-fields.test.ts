@@ -25,11 +25,15 @@ const clientOf = (surface: string) =>
     provenanceContext: { surface },
   });
 
-const failureOf = async (run: Promise<unknown>): Promise<unknown> =>
-  run.then(
-    () => undefined,
-    (error: unknown) => error,
+/** The refusal a call ends in. A call that works, or fails another way, is red. */
+const failureOf = async (run: Promise<unknown>): Promise<RockhopperApiError> => {
+  const error: unknown = await run.then(
+    () => null,
+    (reason: unknown) => reason,
   );
+  if (error instanceof RockhopperApiError) return error;
+  throw new Error(`expected a RockhopperApiError, got ${String(error)}`);
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -44,10 +48,10 @@ describe('a write the server refuses for a field it does not know', () => {
 
     const error = await failureOf(rename(clientOf('mcp')));
 
-    expect(error).toBeInstanceOf(RockhopperApiError);
     expect(error).toMatchObject({ status: 412, code: 'UNKNOWN_FIELDS' });
-    const { message } = error as RockhopperApiError;
-    expect(message).toContain('did not save');
+    const { message } = error;
+    expect(message).toContain('did not do this');
+    expect(message).toContain('Nothing was changed');
     expect(message).toContain('dueDate, note.color');
     expect(message).not.toContain('{');
     expect(message).not.toContain('412');
@@ -64,16 +68,14 @@ describe('a write the server refuses for a field it does not know', () => {
     // Red if the status alone decides.
     vi.stubGlobal('fetch', answer(412, { code: 'OTHER' }));
     const error = await failureOf(rename(clientOf('mcp')));
-    expect((error as RockhopperApiError).message).toContain(
-      'Rockhopper API 412',
-    );
+    expect(error.message).toContain('Rockhopper API 412');
   });
 
   it('still reads clearly when the body names no fields', async () => {
     vi.stubGlobal('fetch', answer(412, { code: 'UNKNOWN_FIELDS' }));
     const error = await failureOf(rename(clientOf('mcp')));
-    expect((error as RockhopperApiError).message).toContain('did not save');
-    expect((error as RockhopperApiError).message).not.toContain('undefined');
+    expect(error.message).toContain('did not do this');
+    expect(error.message).not.toContain('undefined');
   });
 
   it('is not called a bad link when a file is being added', () => {
@@ -98,7 +100,8 @@ describe('asking the server to refuse unknown fields', () => {
       vi.resetModules();
     }
     const { ApiClient: Client } = await import('../../api-client.js');
-    await failureOf(
+    // Only the request matters here; this answer does not fit every call.
+    await Promise.allSettled([
       call(
         new Client({
           baseUrl: 'https://api.test',
@@ -106,7 +109,7 @@ describe('asking the server to refuse unknown fields', () => {
           provenanceContext: { surface },
         }),
       ),
-    );
+    ]);
     return send.mock.calls[0][1].headers;
   };
 

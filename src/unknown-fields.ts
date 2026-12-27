@@ -11,12 +11,14 @@ const isOn = (surface: string): boolean =>
 export const strictFieldsHeaders = (surface: string): Record<string, string> =>
   isOn(surface) ? { 'X-Strict-Fields': '1' } : {};
 
+const isList: (value: unknown) => value is unknown[] = Array.isArray;
+
 function refusedFields(body: string): string[] {
   const parsed: unknown = JSON.parse(body);
   if (parsed === null || typeof parsed !== 'object') return [];
   const fields: unknown = 'fields' in parsed ? parsed.fields : undefined;
-  if (!Array.isArray(fields)) return [];
-  return fields.filter((name: unknown) => typeof name === 'string');
+  if (!isList(fields)) return [];
+  return fields.filter((name) => typeof name === 'string');
 }
 
 /**
@@ -32,8 +34,8 @@ export function unknownFieldsMessage(body: string): string | null {
     ? ` It does not know: ${fields.join(', ')}.`
     : '';
   return (
-    'Rockhopper did not save this, because its server cannot store all of it ' +
-    `yet.${named} Nothing was changed. Do not tell the user it was saved. ` +
+    'Rockhopper did not do this, because its server cannot take all of it ' +
+    `yet.${named} Nothing was changed. Do not tell the user it worked. ` +
     'Rockhopper may be updating, so try again in a few minutes.'
   );
 }
