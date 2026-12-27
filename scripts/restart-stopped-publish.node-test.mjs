@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { DRY_RUN_STEP, GATE_STEP, restartStopped } from "./restart-stopped-publish.mjs";
+import { DRY_RUN_TITLE, GATE_STEP, restartStopped } from "./restart-stopped-publish.mjs";
 
 const BUILD = "c".repeat(40);
 const SHA = "d".repeat(40);
@@ -30,9 +30,6 @@ async function restart({ branch = "main", newer = [], brokenBranch, run = {}, fa
       return JSON.stringify({
         workflow_runs: [...newer, { id: 7, event: "push", head_sha: SHA, status: "completed", conclusion: "failure", ...run }],
       });
-    }
-    if (path === "actions/runs/8/jobs") {
-      return JSON.stringify({ jobs: [{ steps: [{ name: DRY_RUN_STEP, conclusion: "success" }] }] });
     }
     if (path === "actions/runs/7/jobs") {
       return JSON.stringify({
@@ -72,9 +69,23 @@ test("each branch asks its own backend", async () => {
   }
 });
 
+// It publishes nothing, whether it ended well or failed at its first step.
 test("a dry run that came later does not hide a stopped publish", async () => {
-  const dry = { id: 8, event: "workflow_dispatch", head_sha: SHA, status: "completed", conclusion: "success" };
-  assert.deepEqual((await restart({ newer: [dry] })).posted, ["actions/runs/7/rerun-failed-jobs"]);
+  for (const conclusion of ["success", "failure", "cancelled"]) {
+    const dry = { id: 8, event: "workflow_dispatch", display_title: DRY_RUN_TITLE, head_sha: SHA, status: "completed", conclusion };
+    assert.deepEqual((await restart({ newer: [dry] })).posted, ["actions/runs/7/rerun-failed-jobs"]);
+  }
+});
+
+// The defect: the older version is published after the newer one, and takes the tag.
+test("a newer publish started by hand, or whose commit is titled like a dry run, is not passed over", async () => {
+  for (const by of [
+    { event: "workflow_dispatch", display_title: "Publish by hand" },
+    { event: "push", display_title: DRY_RUN_TITLE },
+  ]) {
+    const newer = { id: 8, head_sha: SHA, status: "in_progress", conclusion: null, ...by };
+    assert.deepEqual((await restart({ newer: [newer] })).posted, []);
+  }
 });
 
 test("a failure to look at main does not stop staging, and the job is red", async () => {
@@ -109,7 +120,8 @@ test("publish.yml names both checks so that the restart can find them", () => {
   // Nothing between the second check and the publish: an npm version cannot be taken back.
   assert.equal(names[names.indexOf(gates[1]) + 1], "Publish to npm (Trusted Publishing + provenance)");
   assert.ok(names.indexOf(gates[0]) < names.indexOf("Install dependencies"));
-  assert.ok(names.includes(DRY_RUN_STEP));
+  // Only a dry run gets the title, and it is the whole title.
+  assert.match(workflow, new RegExp(`^run-name: .*'workflow_dispatch' && \\(inputs\\.dry_run && '${DRY_RUN_TITLE}' \\|\\| 'Publish by hand'\\) \\|\\| ''`, "m"));
   // Both ask production for `main` and staging for everything else.
   const asks = workflow.match(/BACKEND_OF: .*/g);
   assert.deepEqual(asks, Array(2).fill("BACKEND_OF: ${{ github.ref == 'refs/heads/main' && 'main' || 'staging' }}"));

@@ -1,5 +1,9 @@
 name: Publish to npm
 
+# ENG-11114: scripts/restart-stopped-publish.mjs passes over a run titled "Dry run".
+# A push has no title of its own here, so GitHub uses its commit's.
+run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'Dry run' || 'Publish by hand') || '' }}
+
 # ENG-2807 — THE TRIGGER IS A MERGE. There is no hand-cut release tag.
 #
 # `frontend/.github/workflows/publish-packages.yml` predicted this repo's defect
@@ -320,4 +324,4 @@ jobs:
           fi
           aws sns publish --topic-arn "$TOPIC_ARN" \
             --subject "[Deploy stopped] mcp-server $GITHUB_REF_NAME" \
-            --message "The npm package was not published: the backend cannot serve it yet. The run says what is missing: $RUN_URL. It starts again by itself when the backend can."
+            --message "The npm package was not published: the backend cannot serve it yet. The run says what is missing: $RUN_URL. It starts again by itself when the backend can. If it does not, read the newest run of $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/restart-stopped-publish.yml"

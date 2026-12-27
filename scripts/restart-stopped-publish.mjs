@@ -21,37 +21,35 @@ import { askBackend, BACKENDS, parseRequired, runGate } from "./check-backend-ca
 /** How the names of both check steps in `publish.yml` start. */
 export const GATE_STEP = "Backend gate";
 
-/** The step in `publish.yml` that runs in a dry run and in no other. */
-export const DRY_RUN_STEP = "Publish dry-run";
+/**
+ * The title `publish.yml` gives a dry run. The title is there from the start,
+ * whatever step the run has reached, or failed at.
+ */
+export const DRY_RUN_TITLE = "Dry run";
 const RECENT_RUNS = 10;
 
 const stepsOf = async (github, run) =>
   JSON.parse(await github("GET", `actions/runs/${run.id}/jobs`)).jobs.flatMap((job) => job.steps ?? []);
 
-/** The newest run that was to publish, with its steps. */
+/** The newest run that was to publish. */
 async function newestPublish(github, branch) {
   const listed = await github(
     "GET",
     `actions/workflows/publish.yml/runs?branch=${branch}&per_page=${RECENT_RUNS}`,
   );
-  for (const run of JSON.parse(listed).workflow_runs) {
-    // Only a run started by hand can be a dry run.
-    if (run.event !== "workflow_dispatch") return { run, steps: null };
-    const steps = await stepsOf(github, run);
-    const dry = steps.some((step) => step.name === DRY_RUN_STEP && step.conclusion !== "skipped");
-    if (!dry) return { run, steps };
-  }
-  return null;
+  return JSON.parse(listed).workflow_runs.find(
+    // A commit may have any title, so only a run started by hand is asked for its own.
+    (run) => !(run.event === "workflow_dispatch" && run.display_title === DRY_RUN_TITLE),
+  );
 }
 
 async function restartBranch({ branch, github, ask, pause, log }) {
-  const newest = await newestPublish(github, branch);
-  if (newest?.run.status !== "completed" || newest.run.conclusion !== "failure") {
+  const run = await newestPublish(github, branch);
+  if (run?.status !== "completed" || run.conclusion !== "failure") {
     log(`${branch}: the newest publish did not fail.`);
     return;
   }
-  const { run } = newest;
-  const steps = newest.steps ?? (await stepsOf(github, run));
+  const steps = await stepsOf(github, run);
   if (!steps.some((step) => step.conclusion === "failure" && step.name.startsWith(GATE_STEP))) {
     log(`${branch}: run ${run.id} failed for another reason. Left alone.`);
     return;
