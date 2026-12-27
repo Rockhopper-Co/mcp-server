@@ -9,13 +9,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { GATE_STEP, restartStopped } from "./restart-stopped-publish.mjs";
+import { DRY_RUN_STEP, GATE_STEP, restartStopped } from "./restart-stopped-publish.mjs";
 
 const BUILD = "c".repeat(40);
 const SHA = "d".repeat(40);
 
-/** GitHub with one publish run on `main`, and none on `staging`. */
-async function restart({ run = {}, failedStep = `${GATE_STEP}, before the build`, required = '["files.titles"]', capabilities = ["files.titles"] } = {}) {
+/** GitHub with one publish run on `branch`, and none on the other. */
+async function restart({ branch = "main", newer = [], brokenBranch, run = {}, failedStep = `${GATE_STEP}, before the build`, required = '["files.titles"]', capabilities = ["files.titles"] } = {}) {
   const posted = [];
   const lines = [];
   const github = async (method, path) => {
@@ -23,11 +23,16 @@ async function restart({ run = {}, failedStep = `${GATE_STEP}, before the build`
       posted.push(path);
       return "";
     }
-    if (path.includes("branch=staging")) return JSON.stringify({ workflow_runs: [] });
-    if (path.includes("branch=main")) {
+    const listed = /runs\?branch=(\w+)&/.exec(path)?.[1];
+    if (listed !== undefined && listed === brokenBranch) throw new Error("GitHub answered 502");
+    if (listed !== undefined && listed !== branch) return JSON.stringify({ workflow_runs: [] });
+    if (listed === branch) {
       return JSON.stringify({
-        workflow_runs: [{ id: 7, head_sha: SHA, status: "completed", conclusion: "failure", ...run }],
+        workflow_runs: [...newer, { id: 7, event: "push", head_sha: SHA, status: "completed", conclusion: "failure", ...run }],
       });
+    }
+    if (path === "actions/runs/8/jobs") {
+      return JSON.stringify({ jobs: [{ steps: [{ name: DRY_RUN_STEP, conclusion: "success" }] }] });
     }
     if (path === "actions/runs/7/jobs") {
       return JSON.stringify({
@@ -37,18 +42,46 @@ async function restart({ run = {}, failedStep = `${GATE_STEP}, before the build`
     assert.equal(path, `contents/required-capabilities.json?ref=${SHA}`);
     return required;
   };
-  await restartStopped({
+  const asked = [];
+  const code = await restartStopped({
     github,
-    ask: async () => ({ build: BUILD, capabilities }),
+    ask: async (url) => {
+      asked.push(url);
+      return { build: BUILD, capabilities };
+    },
     pause: async () => {},
     log: (line) => lines.push(line),
   });
-  return { posted, all: lines.join("\n") };
+  return { code, posted, asked: [...new Set(asked)], all: lines.join("\n") };
 }
 
 test("a stopped publish starts again once the backend has the name", async () => {
   const r = await restart();
   assert.deepEqual(r.posted, ["actions/runs/7/rerun-failed-jobs"]);
+});
+
+// The defect: a staging publish waits for production's backend, or the reverse.
+test("each branch asks its own backend", async () => {
+  for (const [branch, url] of [
+    ["main", "https://api.rockhopper.co/compatibility"],
+    ["staging", "https://staging-api.rockhopper.co/compatibility"],
+  ]) {
+    const r = await restart({ branch });
+    assert.deepEqual(r.posted, ["actions/runs/7/rerun-failed-jobs"]);
+    assert.deepEqual(r.asked, [url]);
+  }
+});
+
+test("a dry run that came later does not hide a stopped publish", async () => {
+  const dry = { id: 8, event: "workflow_dispatch", head_sha: SHA, status: "completed", conclusion: "success" };
+  assert.deepEqual((await restart({ newer: [dry] })).posted, ["actions/runs/7/rerun-failed-jobs"]);
+});
+
+test("a failure to look at main does not stop staging, and the job is red", async () => {
+  const r = await restart({ branch: "staging", brokenBranch: "main" });
+  assert.deepEqual(r.posted, ["actions/runs/7/rerun-failed-jobs"]);
+  assert.equal(r.code, 1);
+  assert.match(r.all, /main: COULD NOT LOOK: GitHub answered 502/);
 });
 
 test("not while the backend still lacks the name the STOPPED commit needs", async () => {
@@ -76,4 +109,8 @@ test("publish.yml names both checks so that the restart can find them", () => {
   // Nothing between the second check and the publish: an npm version cannot be taken back.
   assert.equal(names[names.indexOf(gates[1]) + 1], "Publish to npm (Trusted Publishing + provenance)");
   assert.ok(names.indexOf(gates[0]) < names.indexOf("Install dependencies"));
+  assert.ok(names.includes(DRY_RUN_STEP));
+  // Both ask production for `main` and staging for everything else.
+  const asks = workflow.match(/BACKEND_OF: .*/g);
+  assert.deepEqual(asks, Array(2).fill("BACKEND_OF: ${{ github.ref == 'refs/heads/main' && 'main' || 'staging' }}"));
 });

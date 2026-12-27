@@ -294,8 +294,8 @@ jobs:
         run: npm publish --access public --tag "${{ steps.target.outputs.dist_tag }}"
 
       # ENG-11114: every stop raises an alert. The role may publish to one alerts
-      # topic and do nothing else. Its name and the topic's are repository
-      # variables because this repository is public. Until they are set, the last
+      # topic and do nothing else. Its name and the topic's are secrets
+      # because they hold the AWS account number and this repository's logs are public. Until they are set, the last
       # step says that nobody was told; the run is red either way.
       - name: Sign in to raise the alert
         id: alert_role
@@ -303,14 +303,14 @@ jobs:
         continue-on-error: true
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.DEPLOY_ALERT_ROLE_ARN }}
+          role-to-assume: ${{ secrets.DEPLOY_ALERT_ROLE_ARN }}
           aws-region: us-east-2
 
       - name: Raise the alert
         if: ${{ failure() && (steps.gate_before.outcome == 'failure' || steps.gate_last.outcome == 'failure') }}
         env:
           SIGNED_IN: ${{ steps.alert_role.outcome }}
-          TOPIC_ARN: ${{ vars.DEPLOY_ALERT_TOPIC_ARN }}
+          TOPIC_ARN: ${{ secrets.DEPLOY_ALERT_TOPIC_ARN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
