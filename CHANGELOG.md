@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **A write the server cannot fully store says that nothing was changed** (ENG-11115).
+  Rockhopper can refuse a write that has a field it does not know yet. The tool now
+  says so and names the field, instead of printing a raw HTTP error.
 - **A version Rockhopper no longer accepts says so** (ENG-11106). Every request now
   names the package version. When Rockhopper refuses it as too old, the tool, or
   the launch, answers with the version to update to instead of a raw HTTP error.

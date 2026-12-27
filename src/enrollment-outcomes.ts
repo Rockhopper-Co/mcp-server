@@ -9,6 +9,7 @@ import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 import { RockhopperApiError } from './api-client.js';
 import type { EnrollOutcome } from './enrollment.js';
 import type { ServerEnrollmentOutcome } from './types.js';
+import { UNKNOWN_FIELDS_CODE } from './unknown-fields.js';
 
 /**
  * The refusal codes the enrollment routes emit, mirrored rather than imported
@@ -209,6 +210,8 @@ export function classifyEnrollmentFailure(error: unknown): ClassifiedFailure {
           'That file belongs to a different Microsoft organisation, so ' +
           'Rockhopper cannot add it. Retrying will not help.',
       };
+    case UNKNOWN_FIELDS_CODE:
+      return { outcome: 'backend_unsupported', message: error.message };
     default:
       break;
   }
