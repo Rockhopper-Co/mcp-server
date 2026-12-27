@@ -30,7 +30,7 @@ export function registerWriteFileTool(
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         // The display name is a Rockhopper field; the file in OneDrive,
         // SharePoint or Google Drive keeps its own name.

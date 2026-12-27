@@ -9,6 +9,7 @@ import { classifyCapacityAnswer } from './rate-limit.js';
 import { getCorrelationId, getToolName } from './correlation.js';
 import { log } from './logger.js';
 import { clientIdentityHeaders, updateNeededMessage } from './client-identity.js';
+import { strictFieldsHeaders, unknownFieldsMessage } from './unknown-fields.js';
 import {
   compareSurfaceHeaders,
   type CompareSheetPage,
@@ -422,6 +423,7 @@ export class ApiClient {
           // headers stay on writes, because the admission only fires there.
           ...(WRITE_METHODS.has(method)
             ? {
+                ...strictFieldsHeaders(this.surface),
                 'X-Rockhopper-Session-Id': this.sessionId,
                 ...(this.drivingHumanPlatformId
                   ? { 'X-Driving-Human': this.drivingHumanPlatformId }
@@ -509,6 +511,7 @@ export class ApiClient {
       throw new RockhopperApiError(
         response.status,
         updateNeededMessage(response.status, body) ??
+          unknownFieldsMessage(body) ??
           `Rockhopper API ${response.status}: ${response.statusText} — ${body}`,
         parseErrorField(body, 'code'),
         parseErrorField(body, 'reason'),

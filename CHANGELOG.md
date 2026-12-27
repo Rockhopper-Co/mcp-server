@@ -8,9 +8,16 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **A write the server cannot fully store says that nothing was changed** (ENG-11115).
+  Rockhopper can refuse a write that has a field it does not know yet. The tool now
+  says so and names the field, instead of printing a raw HTTP error.
 - **A version Rockhopper no longer accepts says so** (ENG-11106). Every request now
   names the package version. When Rockhopper refuses it as too old, the tool, or
   the launch, answers with the version to update to instead of a raw HTTP error.
+- **`rename_file`, `resolve_comment`, `approve_review` and `unlink_erp_record`
+  state `destructiveHint: true`** (ENG-11269). Each changes or removes an
+  existing record, and the MCP specification reserves `false` for tools that
+  only add.
 - **`list_unenrolled_files` tells a user Microsoft wants back to run `connect_microsoft`** (ENG-10933).
   The backend now keeps a Microsoft link that hits a multi-factor or Conditional
   Access demand and records `SIGN_IN_REQUIRED`. That code was unknown here, so the

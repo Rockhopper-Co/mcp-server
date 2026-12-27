@@ -186,7 +186,7 @@ export function registerErpLinkWriteTools(
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: false,
         openWorldHint: false,
       } satisfies ToolAnnotations,
