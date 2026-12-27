@@ -121,8 +121,8 @@ export const ENROLL_DESCRIPTION =
 
 export const ENROLL_ANNOTATIONS = {
   readOnlyHint: false,
-  // Enrolling adds a file; it never removes or overwrites one, and a repeat
-  // call on an already-enrolled file changes nothing.
+  // Enrolling adds a file and removes none. A hidden file is restored only on
+  // a second call carrying `confirm_restore`.
   destructiveHint: false,
   idempotentHint: true,
   // It reaches the user's own file storage through Rockhopper.
