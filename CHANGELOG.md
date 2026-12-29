@@ -8,7 +8,7 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
-- **An id a tool receives can no longer change which Rockhopper route is called** (ENG-11453).
+- **An id a tool receives can no longer add a path segment or a query to the request** (ENG-11453).
   Every id placed in a request path is now encoded, and an id that is empty, is
   `.` or `..`, or holds `/`, `\`, `?`, `#`, `%` or a control character is refused
   before the request is sent. Ids Rockhopper returns work as before.

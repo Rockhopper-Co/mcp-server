@@ -17,9 +17,6 @@ import { describe, expect, it } from 'vitest';
 const SRC = join(process.cwd(), 'src');
 const PATH_CALLS = new Set(['pathId', 'erpLinksPath', 'enrolledFilesPath']);
 const PATH_START = /^\/[a-z]/i;
-/** After the `?`: a URLSearchParams (or its text), or one encoded value. */
-const QUERY_PART =
-  /^(?:(?:qs|query|params)(?:\.toString\(\))?$|encodeURIComponent\()/;
 
 function isPathCall(node: ts.Expression): boolean {
   return (
@@ -29,11 +26,50 @@ function isPathCall(node: ts.Expression): boolean {
   );
 }
 
+/** The value `name` is declared with in the function around it. */
+function declaredAs(name: ts.Identifier): ts.Expression | undefined {
+  let value: ts.Expression | undefined;
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.name.getText() === name.text) {
+      value = node.initializer;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.findAncestor(name, ts.isFunctionLike) ?? name.getSourceFile());
+  return value;
+}
+
+/** A URLSearchParams or its text, by how it is declared and not its name. */
+function isSearchParams(node: ts.Expression | undefined): boolean {
+  if (node === undefined) return false;
+  if (ts.isIdentifier(node)) return isSearchParams(declaredAs(node));
+  if (ts.isNewExpression(node)) {
+    return node.expression.getText() === 'URLSearchParams';
+  }
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'toString' &&
+    isSearchParams(node.expression.expression)
+  );
+}
+
+/** After the `?`: a URLSearchParams (or its text), or one encoded value. */
+function isQueryPart(node: ts.Expression): boolean {
+  return (
+    isSearchParams(node) ||
+    (ts.isCallExpression(node) &&
+      node.expression.getText() === 'encodeURIComponent')
+  );
+}
+
 /** The optional query: `qs ? "?…" : ""`. */
 function isOptionalQuery(node: ts.Expression): boolean {
   return (
     ts.isConditionalExpression(node) &&
-    /^`\?/.test(node.whenTrue.getText()) &&
+    ts.isTemplateExpression(node.whenTrue) &&
+    node.whenTrue.head.text.startsWith('?') &&
+    rawParts(node.whenTrue).length === 0 &&
     ts.isStringLiteral(node.whenFalse) &&
     node.whenFalse.text === ''
   );
@@ -44,7 +80,7 @@ function rawParts(template: ts.TemplateExpression): ts.Node[] {
   let before = template.head.text;
   for (const { expression, literal } of template.templateSpans) {
     const allowed = before.includes('?')
-      ? QUERY_PART.test(expression.getText())
+      ? isQueryPart(expression)
       : isPathCall(expression) || isOptionalQuery(expression);
     if (!allowed) raw.push(expression);
     before += literal.text;

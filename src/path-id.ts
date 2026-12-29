@@ -13,7 +13,11 @@ function decoded(id: string): string | null {
 /**
  * ENG-11453 — an id as ONE segment of a backend path. Every id in a path goes
  * through here (`path-ids.scan.test.ts` fails on one that does not), so an id
- * can never choose the route. Throws before any request is made.
+ * cannot add a segment, a dot segment or a query. Throws before any request is
+ * made.
+ *
+ * Not refused: a plain word the backend also serves as a fixed route, such as
+ * `archived` (`GET /enrolled-files/archived`, the caller's own list).
  *
  * No provider's id holds a refused character. The rest (`!`, `:`, `,`) is
  * encoded, and an id that arrives encoded (a resource URI's) is not encoded
