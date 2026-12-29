@@ -7,6 +7,7 @@ import {
 } from './api-error.js';
 import { classifyCapacityAnswer } from './rate-limit.js';
 import { getCorrelationId, getToolName } from './correlation.js';
+import { pathId } from './path-id.js';
 import { log } from './logger.js';
 import {
   compareSurfaceHeaders,
@@ -645,7 +646,7 @@ export class ApiClient {
   ): Promise<SmartsheetCellHistory> {
     const query = new URLSearchParams({ rowAnchorId, columnAnchorId });
     return this.request<SmartsheetCellHistory>(
-      `/file-versions/file/${fileMsId}/cell-history?${query.toString()}`,
+      `/file-versions/file/${pathId(fileMsId)}/cell-history?${query.toString()}`,
     );
   }
 
@@ -653,12 +654,12 @@ export class ApiClient {
 
   /**
    * ENG-2230 — `teamId` is either spelling: the version-7 uuid or the legacy
-   * numeric internal id. Both are interpolated into the path unchanged and
-   * both name the same row (backend #1717). Widened from `number`, so no
-   * existing caller changes.
+   * numeric internal id. Both reach the path unchanged and both name the
+   * same row (backend #1717). Widened from `number`, so no existing caller
+   * changes.
    */
   async getTeam(teamId: RockhopperId): Promise<Team> {
-    return this.request<Team>(`/teams/${teamId}`);
+    return this.request<Team>(`/teams/${pathId(teamId)}`);
   }
 
   // --- Enrolled Files ---
@@ -673,7 +674,7 @@ export class ApiClient {
   }
 
   async getEnrolledFile(fileMsId: string): Promise<EnrolledFile> {
-    return this.request<EnrolledFile>(`/enrolled-files/${fileMsId}`);
+    return this.request<EnrolledFile>(`/enrolled-files/${pathId(fileMsId)}`);
   }
 
   // --- Sheet catalogue (ENG-4347) ---
@@ -702,8 +703,8 @@ export class ApiClient {
     enrolledFileInternalId: number,
   ): Promise<string[]> {
     const manifest = await this.request(
-      `/file-handler/by-enrolled-file/${encodeURIComponent(
-        String(enrolledFileInternalId),
+      `/file-handler/by-enrolled-file/${pathId(
+        enrolledFileInternalId,
       )}/live/workbook-manifest`,
       undefined,
       WorkbookManifestSchema,
@@ -722,7 +723,7 @@ export class ApiClient {
    */
   async getGoogleSheetNames(platformId: string): Promise<string[]> {
     return this.request(
-      `/google-drive/sheet-names/${encodeURIComponent(platformId)}`,
+      `/google-drive/sheet-names/${pathId(platformId)}`,
       undefined,
       GoogleSheetNamesSchema,
     );
@@ -945,12 +946,12 @@ export class ApiClient {
   // --- File Versions ---
 
   async getFileVersions(fileMsId: string): Promise<FileVersion[]> {
-    return this.request<FileVersion[]>(`/file-versions/file/${fileMsId}`);
+    return this.request<FileVersion[]>(`/file-versions/file/${pathId(fileMsId)}`);
   }
 
   async getFileVersion(versionInternalId: number): Promise<FileVersion> {
     return this.request<FileVersion>(
-      `/file-versions/file/version/${versionInternalId}`,
+      `/file-versions/file/version/${pathId(versionInternalId)}`,
     );
   }
 
@@ -962,7 +963,7 @@ export class ApiClient {
    */
   async getFoldStatus(fileMsId: string): Promise<FoldStatus> {
     return this.request<FoldStatus>(
-      `/file-versions/file/${fileMsId}/fold-status`,
+      `/file-versions/file/${pathId(fileMsId)}/fold-status`,
       undefined,
       FoldStatusSchema as unknown as ZodType<FoldStatus>,
     );
@@ -1001,7 +1002,7 @@ export class ApiClient {
       format: 'mcp',
     });
     return this.request<CellHistoryEntry[]>(
-      `/file-versions/file/${fileMsId}/cell-history?${query}`,
+      `/file-versions/file/${pathId(fileMsId)}/cell-history?${query}`,
       { headers: { [CLIENT_CAPABILITIES_HEADER]: CLIENT_CAPABILITIES_VALUE } },
       CellHistoryEntryArraySchema as unknown as ZodType<CellHistoryEntry[]>,
       (headers) => {
@@ -1026,7 +1027,7 @@ export class ApiClient {
   ): Promise<DocumentAnchorHistory> {
     const query = new URLSearchParams({ anchorId, format: 'mcp' });
     return this.request<DocumentAnchorHistory>(
-      `/file-versions/file/${fileMsId}/cell-history?${query}`,
+      `/file-versions/file/${pathId(fileMsId)}/cell-history?${query}`,
       // ENG-7243 — same route, same announcement as the cell arm.
       { headers: { [CLIENT_CAPABILITIES_HEADER]: CLIENT_CAPABILITIES_VALUE } },
       DocumentAnchorHistorySchema as unknown as ZodType<DocumentAnchorHistory>,
@@ -1037,11 +1038,11 @@ export class ApiClient {
   // --- File Chat (Comments) ---
 
   async getFileComments(fileMsId: string): Promise<FileChat[]> {
-    return this.request<FileChat[]>(`/file-chat/${fileMsId}`);
+    return this.request<FileChat[]>(`/file-chat/${pathId(fileMsId)}`);
   }
 
   async getComment(chatId: number): Promise<FileChat> {
-    return this.request<FileChat>(`/file-chat/single/${chatId}`);
+    return this.request<FileChat>(`/file-chat/single/${pathId(chatId)}`);
   }
 
   async createComment(body: {
@@ -1063,7 +1064,7 @@ export class ApiClient {
     chatId: number,
     body: { message: string; versionInternalId: number },
   ): Promise<FileChat> {
-    return this.request<FileChat>(`/file-chat/${chatId}/replies`, {
+    return this.request<FileChat>(`/file-chat/${pathId(chatId)}/replies`, {
       method: 'POST',
       body: JSON.stringify(body),
     });
@@ -1079,7 +1080,7 @@ export class ApiClient {
    */
   async resolveComment(chatId: number): Promise<FileChat> {
     return this.request<FileChat>(
-      `/file-chat/${chatId}`,
+      `/file-chat/${pathId(chatId)}`,
       {
         method: 'PATCH',
         body: JSON.stringify({ resolved: true }),
@@ -1094,7 +1095,7 @@ export class ApiClient {
     versionId: number,
   ): Promise<ReviewRequest[]> {
     return this.request<ReviewRequest[]>(
-      `/reviews/versions/${versionId}/requests`,
+      `/reviews/versions/${pathId(versionId)}/requests`,
     );
   }
 
@@ -1102,19 +1103,19 @@ export class ApiClient {
     fileMsId: string,
   ): Promise<ReviewRequest[]> {
     return this.request<ReviewRequest[]>(
-      `/reviews/files/${fileMsId}/latest-version/requests`,
+      `/reviews/files/${pathId(fileMsId)}/latest-version/requests`,
     );
   }
 
   async getReview(reviewId: number): Promise<ReviewRequest> {
-    return this.request<ReviewRequest>(`/reviews/requests/${reviewId}`);
+    return this.request<ReviewRequest>(`/reviews/requests/${pathId(reviewId)}`);
   }
 
   async getReviewActivities(
     reviewId: number,
   ): Promise<ReviewActivity[]> {
     return this.request<ReviewActivity[]>(
-      `/reviews/requests/${reviewId}/activities`,
+      `/reviews/requests/${pathId(reviewId)}/activities`,
     );
   }
 
@@ -1142,7 +1143,7 @@ export class ApiClient {
     body: { notes?: string },
   ): Promise<ReviewRequest> {
     return this.request<ReviewRequest>(
-      `/reviews/requests/${reviewId}/approve`,
+      `/reviews/requests/${pathId(reviewId)}/approve`,
       {
         method: 'POST',
         body: JSON.stringify(body),
@@ -1159,8 +1160,8 @@ export class ApiClient {
    */
   async getCompareSummary(enrolledFileInternalId: number): Promise<CompareSummary> {
     return this.request<CompareSummary>(
-      `/file-handler/compare-summary/by-enrolled-file/${encodeURIComponent(
-        String(enrolledFileInternalId),
+      `/file-handler/compare-summary/by-enrolled-file/${pathId(
+        enrolledFileInternalId,
       )}`,
       { headers: compareSurfaceHeaders(this.surface) },
     );
@@ -1180,9 +1181,9 @@ export class ApiClient {
     const query = new URLSearchParams({ snapshotId });
     if (cursor) query.set('cursor', cursor);
     return this.request<CompareSheetPage>(
-      `/file-handler/compare-sheet/by-enrolled-file/${encodeURIComponent(
-        String(enrolledFileInternalId),
-      )}/${sheetIndex}?${query.toString()}`,
+      `/file-handler/compare-sheet/by-enrolled-file/${pathId(
+        enrolledFileInternalId,
+      )}/${pathId(sheetIndex)}?${query.toString()}`,
       { headers: compareSurfaceHeaders(this.surface) },
     );
   }
@@ -1215,11 +1216,9 @@ export class ApiClient {
    * exactly the defect this method exists to remove.
    */
   async getDocumentChanges(fileMsId: string): Promise<LinkCheckedDocumentChanges> {
-    const path = `/cell-change-events/document-changes?fileMsId=${encodeURIComponent(
-      fileMsId,
-    )}`;
+    const query = new URLSearchParams({ fileMsId });
     return this.request<LinkCheckedDocumentChanges>(
-      path,
+      `/cell-change-events/document-changes?${query}`,
       undefined,
       DocumentChangesResponseSchema as unknown as ZodType<LinkCheckedDocumentChanges>,
     );
@@ -1247,7 +1246,7 @@ export class ApiClient {
     body: { description: string },
   ): Promise<VersionWriteSubmission> {
     return this.request<VersionWriteSubmission>(
-      `/file-versions/file/discard-live/${fileMsId}`,
+      `/file-versions/file/discard-live/${pathId(fileMsId)}`,
       {
         method: 'POST',
         body: JSON.stringify(body),
@@ -1258,7 +1257,7 @@ export class ApiClient {
   // --- Review lifecycle ---
 
   async cancelReview(reviewId: number): Promise<ReviewRequest> {
-    return this.request<ReviewRequest>(`/reviews/requests/${reviewId}`, {
+    return this.request<ReviewRequest>(`/reviews/requests/${pathId(reviewId)}`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'CANCELLED' }),
     });
@@ -1296,9 +1295,8 @@ export class ApiClient {
     enrolledFileId: number,
     linkId: string,
   ): Promise<ErpLink> {
-    const link = encodeURIComponent(linkId);
     return this.request<ErpLink>(
-      `${erpLinksPath(enrolledFileId)}/links/${link}`,
+      `${erpLinksPath(enrolledFileId)}/links/${pathId(linkId)}`,
       { method: 'DELETE' },
     );
   }
@@ -1332,7 +1330,7 @@ export class ApiClient {
     body: { name?: string },
   ): Promise<EnrolledFile> {
     return this.request<EnrolledFile>(
-      `/enrolled-files/${fileMsId}`,
+      `/enrolled-files/${pathId(fileMsId)}`,
       {
         method: 'PATCH',
         body: JSON.stringify(body),
@@ -1343,6 +1341,5 @@ export class ApiClient {
 }
 
 function erpLinksPath(enrolledFileId: number): string {
-  const id = encodeURIComponent(String(enrolledFileId));
-  return `/integrations/erp-links/files/${id}`;
+  return `/integrations/erp-links/files/${pathId(enrolledFileId)}`;
 }
