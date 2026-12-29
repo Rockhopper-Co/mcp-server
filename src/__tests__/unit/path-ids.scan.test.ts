@@ -113,6 +113,11 @@ describe('every id in a backend path goes through pathId (ENG-11453)', () => {
     'const path = "/teams/" + teamId;',
     'this.request(`/docs/page?id=${id}`);',
     'this.request(`/docs${id ? `/${id}` : ""}`);',
+    // A caller's text under a name that elsewhere holds a URLSearchParams.
+    'const f = (query: string) => this.request(`/docs/search?q=${query}`);',
+    'const f = (query: string) => this.request(`/docs/search?${query}`);',
+    'const f = (qs: string) => this.request(`/docs${qs ? `?${qs}` : ""}`);',
+    'const g = () => { const qs = new URLSearchParams(); }; const f = (qs: string) => this.request(`/docs?${qs}`);',
   ])('reports the planted %s', (planted) => {
     expect(scan('plant.ts', planted).offences).toHaveLength(1);
   });
@@ -121,8 +126,9 @@ describe('every id in a backend path goes through pathId (ENG-11453)', () => {
     'this.request("/users/me");',
     'this.request(`/teams/${pathId(teamId)}`);',
     'this.request(`${erpLinksPath(id)}/links/${pathId(linkId)}?limit=100`);',
-    'this.request(`/docs/page?${params.toString()}`);',
-    'this.request(`/x/browse${qs ? `?${qs}` : ""}`);',
+    'const params = new URLSearchParams({ id }); this.request(`/docs/page?${params.toString()}`);',
+    'const query = new URLSearchParams(); const qs = query.toString(); this.request(`/x/browse${qs ? `?${qs}` : ""}`);',
+    'this.request(`/docs/page?id=${encodeURIComponent(id)}`);',
   ])('allows %s', (allowed) => {
     expect(scan('plant.ts', allowed).offences).toEqual([]);
   });

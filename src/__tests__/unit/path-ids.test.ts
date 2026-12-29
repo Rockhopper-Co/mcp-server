@@ -5,13 +5,13 @@
  * called, with the person's own token. Driven through the REAL ApiClient over
  * a stubbed fetch (`wire-client.ts`), so what is checked is the URL sent.
  */
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { McpServer } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { z } from 'zod';
 
 import type { ApiClient } from '../../api-client.js';
 import { registerTools } from '../../tools/index.js';
-import { createMockMcpServer } from './test-helpers.js';
-import { realClient, type Result } from './wire-client.js';
+import { realClient } from './wire-client.js';
 
 const BASE = 'https://api.test';
 /** A coded 404: every call stops at its first request, with no follow-up. */
@@ -197,17 +197,26 @@ const TOOL_ARMS: ToolArm[] = [
   { label: 'unlink_erp_record', tool: 'unlink_erp_record', args: { linkId: 'l' }, first: file },
 ];
 
-/** Every tool, registered over `api` with every write family. */
-function registered(api: ApiClient) {
-  const server = createMockMcpServer();
-  registerTools(server as never, api, { scope: 'read-write' });
-  return server.registerTool.mock.calls;
+/** A real MCP client of every tool, over the real ApiClient. */
+async function withTools<T>(use: (client: Client) => Promise<T>): Promise<T> {
+  const server = new McpServer({ name: 'path-ids', version: '0.0.0' });
+  registerTools(server, realClient(REFUSED), { scope: 'read-write' });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'path-ids', version: '0.0.0' }, { capabilities: {} });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  try {
+    return await use(client);
+  } finally {
+    await client.close();
+  }
 }
 
-async function run(tool: string, args: Record<string, unknown>): Promise<Result> {
-  const call = registered(realClient(REFUSED)).find((c) => c[0] === tool);
-  if (!call) throw new Error(`tool ${tool} not registered`);
-  return (await call[2](args)) as Result;
+function run(name: string, args: Record<string, unknown>) {
+  return withTools(async (client) => {
+    const { content, isError } = await client.callTool({ name, arguments: args });
+    const text = content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
+    return { text, isError };
+  });
 }
 
 describe.each(TOOL_ARMS)('$label', ({ tool, args, first }) => {
@@ -222,7 +231,7 @@ describe.each(TOOL_ARMS)('$label', ({ tool, args, first }) => {
 
   it('says what is wrong with the id', async () => {
     const result = await run(tool, { ...args, fileMsId: '../admin' });
-    expect(result.content[0].text).toContain('Invalid id');
+    expect(result.text).toContain('Invalid id');
   });
 
   it.each(ORDINARY)('sends a %s id to its own route', async (_label, id, segment) => {
@@ -231,14 +240,24 @@ describe.each(TOOL_ARMS)('$label', ({ tool, args, first }) => {
   });
 });
 
+describe('unlink_erp_record, whose linkId is in a path too', () => {
+  it.each(CRAFTED.map((id) => [JSON.stringify(id), id]))(
+    'answers an error for the linkId %s and sends nothing',
+    async (_label, linkId) => {
+      const result = await run('unlink_erp_record', { fileMsId: 'f', linkId });
+      expect(result.isError).toBe(true);
+      expect(result.text).toContain('Invalid id');
+      expect(sentUrls()).toEqual([]);
+    },
+  );
+});
+
 describe('the tools this file covers', () => {
-  it('are all the tools that take a file id, but for add_comment', () => {
-    const takesFileId = registered(realClient(REFUSED))
-      .filter((call) => {
-        const schema = call[1].inputSchema as z.ZodObject | undefined;
-        return 'fileMsId' in (schema?.shape ?? {});
-      })
-      .map((call) => String(call[0]));
+  it('are all the tools that take a file id, but for add_comment', async () => {
+    const { tools } = await withTools((client) => client.listTools());
+    const takesFileId = tools
+      .filter((tool) => 'fileMsId' in (tool.inputSchema.properties ?? {}))
+      .map((tool) => tool.name);
     const covered = new Set([...TOOL_ARMS.map((arm) => arm.tool), 'add_comment']);
     expect(new Set(takesFileId)).toEqual(covered);
   });
