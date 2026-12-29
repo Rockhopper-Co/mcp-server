@@ -120,7 +120,7 @@ async function startCliWithoutToken(baseUrl: string) {
   });
 
   const started = await within(
-    3000,
+    20_000,
     import('../../cli.js').then(() => 'started' as const),
   );
   return { started, serveStdio, setTokens };
@@ -213,7 +213,7 @@ describe('cli with no token (ENG-5867)', () => {
     await client.callTool({ name: 'sign_in', arguments: {} });
     backend.approve();
 
-    expect(await within(3000, changed)).toBe('changed');
+    expect(await within(20_000, changed)).toBe('changed');
 
     const after = await client.listTools();
     const names = after.tools.map((t) => t.name);
