@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **An id a tool receives can no longer change which Rockhopper route is called** (ENG-11453).
+  Every id placed in a request path is now encoded, and an id that is empty, is
+  `.` or `..`, or holds `/`, `\`, `?`, `#`, `%` or a control character is refused
+  before the request is sent. Ids Rockhopper returns work as before.
 - **`rename_file`, `resolve_comment`, `approve_review` and `unlink_erp_record`
   state `destructiveHint: true`** (ENG-11269). Each changes or removes an
   existing record, and the MCP specification reserves `false` for tools that
