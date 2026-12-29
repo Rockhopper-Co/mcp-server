@@ -11,6 +11,8 @@ export default defineConfig({
     // afresh. Neither is slow: on a CI runner the first takes 4.6-5.7s for 43
     // tests and the slowest single test read was 0.58s. They wait for a CPU, so
     // the limit moves, not the tests. A test that really hangs still fails.
+    // The two sign-in specs also race the import against a timer of their own;
+    // keep that below this number, so they can still say what timed out.
     testTimeout: 30_000,
     coverage: {
       provider: "v8",

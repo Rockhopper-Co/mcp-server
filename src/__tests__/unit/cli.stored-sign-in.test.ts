@@ -105,7 +105,7 @@ async function launch({ baseUrl, storedToken, pat = '', clearFails = false }: La
   });
 
   const started = await within(
-    3000,
+    20_000,
     import('../../cli.js').then(
       () => 'started' as const,
       (err: unknown) => (err instanceof Error && err.message === 'exit' ? 'exited' : err),
