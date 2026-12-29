@@ -585,10 +585,10 @@ describe('ApiClient sheet catalogue (ENG-4347)', () => {
       token: 'rh_pat_test',
     });
 
-    const names = await api.getGoogleSheetNames('1a/b+c');
+    const names = await api.getGoogleSheetNames('1a:b+c');
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://api.rockhopper.co/google-drive/sheet-names/1a%2Fb%2Bc',
+      'https://api.rockhopper.co/google-drive/sheet-names/1a%3Ab%2Bc',
       expect.anything(),
     );
     expect(names).toEqual(['Tab A', 'Tab B']);

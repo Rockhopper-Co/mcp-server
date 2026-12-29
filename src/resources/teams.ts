@@ -20,8 +20,8 @@ export function registerTeamResources(
       // ENG-2230: NOT `Number(teamId)`. A team is keyed on a version-7 uuid
       // (ENG-1966) and `Number('0198f3a1-…')` is `NaN`, which would request
       // `/teams/NaN` — a uuid refused on the customer's machine, the same
-      // defect class as the reviewerIds schema. The raw path variable is
-      // interpolated straight into the URL, so a numeric id produces a
+      // defect class as the reviewerIds schema. The raw path variable
+      // goes to `getTeam` as it is, so a numeric id produces a
       // byte-identical request to what `Number()` produced before.
       const team = await api.getTeam(
         Array.isArray(teamId) ? teamId[0] : teamId,

@@ -1,0 +1,20 @@
+# gitleaks configuration, read by `.github/workflows/secret-scan.yml` (ENG-11434).
+#
+# It defines NO rules: `useDefault` takes gitleaks' shipped set, the same set every
+# sibling repository scans with. Do not add a `[[rules]]` block here.
+#
+# The allowlist is scoped BY RULE, not only by path. Tests hold token-shaped
+# literals on purpose, so a test file is exempt from the two heuristic rules
+# (`generic-api-key`, `jwt`) and from nothing else: a private key or a GitHub,
+# AWS, Slack or npm token in a test is still reported.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Token-shaped test fixtures: generic/JWT heuristics only, never a prefixed credential"
+targetRules = ["generic-api-key", "jwt"]
+paths = [
+  '''\.test\.(ts|mjs|sh)$''',
+  '''(^|/)__tests__/''',
+]
