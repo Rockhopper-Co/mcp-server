@@ -620,6 +620,8 @@ export interface UnattributedChange {
    * placeholder is this client's decision.
    */
   byUserName?: string | null;
+  /** What that account is: `saved` or `last_saver`; absent when not served. */
+  accountBasis?: string | null;
   /** `done` when an editor is named, `unresolved` when none is (2026-10-06). */
   processingStatus: string | null;
   /** The ladder rung that named, or declined to name, the editor. */
@@ -694,6 +696,8 @@ export interface DocumentChangeRow {
   aiLinks?: AiLink[];
   /** ENG-8332 — the editor's display name; printed in place of the id when set. */
   editorName?: string | null;
+  /** What that account is, as on {@link UnattributedChange}. */
+  accountBasis?: string | null;
 }
 
 /**
@@ -763,6 +767,8 @@ export interface CellHistoryEntry {
   changedBy: string | null;
   /** ENG-8331 — the actor's display name; preferred over `changedBy` when set. */
   changedByName?: string | null;
+  /** What that account is, as on {@link UnattributedChange}. */
+  accountBasis?: string | null;
   changedAt: string;
   /** ENG-8331 — the AI prompts linked to this change; the schema defaults it to `[]`. */
   aiLinks?: AiLink[];
@@ -779,7 +785,11 @@ export interface CellHistoryEntry {
   actorClaim?: string | null;
   /** Resolved human who drove an agent edit (P1-8). */
   drivingHuman?: string | null;
-  /** Backend-rendered line: `vX.Y.Z: <value> — <provenance> (driven by <human>) — <when>`. */
+  /**
+   * Backend-rendered line: `vX.Y.Z: <value> — <cause> (<account>) — <when>`. An
+   * older backend writes the raw provenance and `(by <name>)` or `(driven by
+   * <name>)` there; `cell-history-read.ts` puts those into words.
+   */
   formatted?: string;
 }
 
