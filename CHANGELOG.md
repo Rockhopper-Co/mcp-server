@@ -20,6 +20,8 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **A paragraph's or shape's history that is cut says the oldest changes are not listed** (ENG-8135).
+  The note said the most recent ones were missing, but those are the ones shown.
 - **A write the server cannot fully store says that nothing was changed** (ENG-11115).
   Rockhopper can refuse a write that has a field it does not know yet. The tool now
   says so and names the field, instead of printing a raw HTTP error.

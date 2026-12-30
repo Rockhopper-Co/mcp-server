@@ -189,7 +189,9 @@ describe('get_cell_history anchorId — updating answer (ENG-7243)', () => {
     expect(text).toContain('[not yet saved in a version]');
     expect(text).toContain('not the whole history of the shape');
     expect(text).toContain('matched by its position');
-    expect(text).toContain('More changes exist than are shown here');
+    expect(text).toContain(
+      'More changes exist than are shown here; the oldest are not listed.',
+    );
   });
 
   it('a generic failure is reported, never rendered as an element answer', async () => {
