@@ -47,7 +47,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
                 `Summarize the recent activity on the file "${file.name}".\n\n` +
                 `## Recent Versions (last ${recentVersions.length} of ${versions.length})\n${versionSummary}\n\n` +
                 `${changeSummarySection(changes)}\n\n` +
-                `Provide a concise summary of what has changed recently, who made changes, and any notable patterns.`,
+                `Provide a concise summary of what has changed recently, which accounts the changes were saved under, and any notable patterns.`,
             },
           },
         ],

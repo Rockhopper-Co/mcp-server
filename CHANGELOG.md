@@ -14,7 +14,9 @@ All notable changes to this project are documented here. Follows
   when Rockhopper does not say more), and an answer that names an account ends
   with a sentence saying so. How a cell changed prints in words, such as "edited
   directly", instead of a stored value. A Smartsheet line prints a name or an
-  address, never the kind of actor. Who made a version still reads "by".
+  address, never the kind of actor. The `summarize-file-changes` prompt asks which
+  accounts changes were saved under, not who made them. Who made a version still
+  reads "by".
 
 ### Fixed
 
