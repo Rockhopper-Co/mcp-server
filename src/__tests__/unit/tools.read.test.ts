@@ -42,7 +42,9 @@ describe('read tool handlers', () => {
       )?.[2];
     };
 
-    it('prints the backend-formatted line verbatim when present', async () => {
+    // Defect: an older backend's line printed as served, with its stored cause
+    // and "driven by", which reads as proof of who or what made the change.
+    it('prints an older backend-formatted line with its cause and account in words', async () => {
       const api = createMockApiClient();
       api.getCellHistory.mockResolvedValue([
         {
@@ -65,7 +67,7 @@ describe('read tool handlers', () => {
         cellAddress: 'A1',
       });
       expect(result.content[0].text).toContain(
-        '- v1.2.3: 42 — ai_auto (driven by Grace Hopper) — 2026-07-01T10:00:00.000Z',
+        '- v1.2.3: 42 — how it changed was not recorded (account: Agent X) — 2026-07-01T10:00:00.000Z',
       );
     });
 

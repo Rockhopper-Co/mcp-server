@@ -10,6 +10,8 @@ export interface ServedAuthor {
   /** ENG-8331 — absent on an older backend; the row mapping reads it as `[]`. */
   aiLinks?: AiLink[];
   byUserName?: string | null;
+  /** What the named account is; absent on an older backend. */
+  accountBasis?: string | null;
   byUserPlatformType?: string | null;
   processingStatus?: string | null;
   attributionConfidence?: string | null;

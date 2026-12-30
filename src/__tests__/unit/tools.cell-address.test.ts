@@ -62,10 +62,11 @@ describe('get_cell_history sheet-qualified cell addresses (ENG-4340)', () => {
     for (const result of [bare, qualified]) {
       expect(result.isError).toBeFalsy();
       expect(result.content[0].text).toContain(
-        '- v3.0.0: 793907 [SUM(BS7:BS10)] — system_recalc — 2026-08-24T01:13:58Z',
+        '- v3.0.0: 793907 [SUM(BS7:BS10)] — updated from formula — 2026-08-24T01:13:58Z',
       );
       expect(result.content[0].text).toContain(
-        '- v1.0.0: 793907 [SUM(BS7:BS10)] — human_direct — 2026-02-12T21:20:58Z',
+        '- v1.0.0: 793907 [SUM(BS7:BS10)] — edited directly ' +
+          '(account: Sebastian Perez Lawrence) — 2026-02-12T21:20:58Z',
       );
     }
     expect(qualified.content[0].text).toBe(bare.content[0].text);
@@ -92,7 +93,8 @@ describe('get_cell_history sheet-qualified cell addresses (ENG-4340)', () => {
 
     expect(result.isError).toBeFalsy();
     expect(result.content[0].text).toContain(
-      '- v1.0.0: 793907 [SUM(BS7:BS10)] — human_direct — 2026-02-12T21:20:58Z',
+      '- v1.0.0: 793907 [SUM(BS7:BS10)] — edited directly ' +
+          '(account: Sebastian Perez Lawrence) — 2026-02-12T21:20:58Z',
     );
     expect(api.getCellHistory).toHaveBeenCalledWith(
       'file-1',

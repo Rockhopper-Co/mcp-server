@@ -117,7 +117,7 @@ describe('formatSpreadsheetChangeRows — the row word, never the change type', 
       cell({ editType: 'formula_recalc', byUserName: 'Ada' }),
     ]);
     expect(text).toContain('(formula, same result):');
-    expect(text).toContain('— by Ada —');
+    expect(text).toContain('— account: Ada —');
   });
 
   it('prints NO word when the edit type is absent or unknown', () => {
@@ -149,7 +149,7 @@ describe('formatSpreadsheetChangeRows — the row word, never the change type', 
           byUserPlatformId: 'ms-1',
         }),
       ]),
-    ).toBe('- **Sheet1!5:5** (row inserted) — by ms-1 — 2026-09-15T10:00:00.000Z');
+    ).toBe('- **Sheet1!5:5** (row inserted) — account: ms-1 — 2026-09-15T10:00:00.000Z');
   });
 });
 
@@ -172,7 +172,7 @@ describe('formatSpreadsheetChangeRows — a sheet reorder (ENG-6917)', () => {
 
   it('names a reorder "sheet moved" with both tab positions counted from 1', () => {
     expect(formatSpreadsheetChangeRows([reorder({})])).toBe(
-      '- **Budget!** (sheet moved): position 1 → 3 — by Ada — ' +
+      '- **Budget!** (sheet moved): position 1 → 3 — account: Ada — ' +
         '2026-09-15T10:00:00.000Z',
     );
   });
@@ -180,7 +180,7 @@ describe('formatSpreadsheetChangeRows — a sheet reorder (ENG-6917)', () => {
   it('prints no positions, and no raw values, when a side is not a position', () => {
     expect(
       formatSpreadsheetChangeRows([reorder({ oldValue: null })]),
-    ).toBe('- **Budget!** (sheet moved) — by Ada — 2026-09-15T10:00:00.000Z');
+    ).toBe('- **Budget!** (sheet moved) — account: Ada — 2026-09-15T10:00:00.000Z');
   });
 });
 

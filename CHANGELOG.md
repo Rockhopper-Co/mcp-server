@@ -6,8 +6,22 @@ All notable changes to this project are documented here. Follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A change names the account it was saved under, and no longer says "by" that name.**
+  A name on a change does not say whether a person or AI made it. Change rows and
+  cell history now read "saved under Dana Lee's account" (or "account: Dana Lee"
+  when Rockhopper does not say more), and an answer that names an account ends
+  with a sentence saying so. How a cell changed prints in words, such as "edited
+  directly", instead of a stored value. A Smartsheet line prints a name or an
+  address, never the kind of actor. The `summarize-file-changes` prompt asks which
+  accounts changes were saved under, not who made them. Who made a version still
+  reads "by".
+
 ### Fixed
 
+- **A paragraph's or shape's history that is cut says the oldest changes are not listed** (ENG-8135).
+  The note said the most recent ones were missing, but those are the ones shown.
 - **A write the server cannot fully store says that nothing was changed** (ENG-11115).
   Rockhopper can refuse a write that has a field it does not know yet. The tool now
   says so and names the field, instead of printing a raw HTTP error.
