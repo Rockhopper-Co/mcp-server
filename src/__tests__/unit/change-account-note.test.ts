@@ -150,6 +150,14 @@ describe('the note on what a name is', () => {
     expect(nobody).not.toContain(NOTE);
   });
 
+  // Defect: the prompt's request asked "who made changes", so the model answered
+  // that the named person did, against the note above it.
+  it('the summary prompt asks for accounts, never for who made a change', async () => {
+    const text = await summary(workbook(true));
+    expect(text).toContain('which accounts the changes were saved under');
+    expect(text).not.toMatch(/who made/i);
+  });
+
   it('the changes resource carries it beside the rows, for a workbook and a document', async () => {
     expect((await resource(workbook(true))).accountNote).toBe(NOTE);
     expect((await resource(documentFile(true))).accountNote).toBe(NOTE);
