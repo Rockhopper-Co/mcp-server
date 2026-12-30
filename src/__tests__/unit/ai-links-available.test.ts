@@ -42,10 +42,10 @@ describe('structural rows print their AI clause (ENG-8332)', () => {
       nextCursor: null,
     });
     expect(formatSpreadsheetChangeRows(rows)).toBe(
-      '- **Sheet1!5:5** (row deleted) — by Ada — ' +
+      '- **Sheet1!5:5** (row deleted) — account: Ada — ' +
         'AI: microsoft_copilot (response_literal, prompt 4182)\n' +
         // POSITIVE CONTROL — the unlinked band printed, with no clause.
-        '- **Sheet1!9:9** (row deleted) — by Ada',
+        '- **Sheet1!9:9** (row deleted) — account: Ada',
     );
   });
 
@@ -54,7 +54,7 @@ describe('structural rows print their AI clause (ENG-8332)', () => {
       added: [{ sheet: 'Q3', byUserPlatformId: 'u-1', byUserName: 'Ada', aiLinks: [COPILOT] }],
     });
     expect(formatSpreadsheetChangeRows(rows)).toBe(
-      '- **Q3!** (sheet added) — by Ada — ' +
+      '- **Q3!** (sheet added) — account: Ada — ' +
         'AI: microsoft_copilot (response_literal, prompt 4182)',
     );
   });
@@ -81,7 +81,7 @@ describe('document rows name their editor (ENG-8332)', () => {
   it('prints editorName in place of the raw editor id', () => {
     const text = formatDocumentRow(docRow({ editorName: 'Ada Lovelace' }));
     expect(text).toBe(
-      '- **w14-paraId-7A3B** (text): "Net 30 days" → "Net 60 days" — by Ada Lovelace — ' +
+      '- **w14-paraId-7A3B** (text): "Net 30 days" → "Net 60 days" — account: Ada Lovelace — ' +
         '2026-10-29T10:00:00.000Z',
     );
     expect(text).not.toContain('editor-1');
@@ -89,7 +89,7 @@ describe('document rows name their editor (ENG-8332)', () => {
 
   it('falls back to the editor id when no name is served', () => {
     for (const editorName of [null, undefined]) {
-      expect(formatDocumentRow(docRow({ editorName }))).toContain(' — by editor-1 — ');
+      expect(formatDocumentRow(docRow({ editorName }))).toContain(' — account: editor-1 — ');
     }
   });
 });

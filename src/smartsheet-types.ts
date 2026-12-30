@@ -65,6 +65,8 @@ export interface SmartsheetCellHistoryEntry {
   /** `plan_locked` when the organization's plan withheld an AI actor. */
   actorKind: string | null;
   actorPlatformId: string | null;
+  /** The actor's name or address; absent on an older backend. */
+  actorName?: string | null;
   attributionConfidence: string;
   /** More writes were seen than events: only first and last value are kept. */
   coalesced: boolean;

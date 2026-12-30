@@ -16,6 +16,7 @@ import {
   aiAttributionSuffix,
   mergeAiAttribution,
 } from '../../ai-attribution.js';
+import { ACCOUNT_NAME_NOTE } from '../../change-account-words.js';
 import { formatDocumentChanges } from '../../document-changes.js';
 import { readLedgerPage } from '../../ledger-changes.js';
 import { readLedgerSheetPage } from '../../ledger-sheet-page.js';
@@ -130,14 +131,14 @@ describe('withheld AI attribution — document changes and anchor history', () =
 
   it('positive control: shown and absent render exactly as before', () => {
     const before = formatDocumentChanges(envelope({}), 'Memo.docx');
-    expect(before).toContain('"Net 30 days" → "Net 60 days" — by Ada');
+    expect(before).toContain('"Net 30 days" → "Net 60 days" — account: Ada');
     expect(formatDocumentChanges(envelope(SHOWN), 'Memo.docx')).toBe(before);
     expect(before).not.toContain("organization's plan");
   });
 
   it('a full lock and a dated lock each print their note once', () => {
     const all = formatDocumentChanges(envelope(ALL), 'Memo.docx');
-    expect(all).toContain('"Net 30 days" → "Net 60 days" — by Ada');
+    expect(all).toContain('"Net 30 days" → "Net 60 days" — account: Ada');
     expect(all.split(NOTE_ALL)).toHaveLength(2);
     const from = formatDocumentChanges(envelope({ ...FROM, rows: [] }), 'Memo.docx');
     expect(from).toContain('No changes recorded in this window.');
@@ -160,7 +161,9 @@ describe('withheld AI attribution — document changes and anchor history', () =
     expect(before).toContain('[saved in version id 7]');
     expect(formatAnchorHistory(anchor(SHOWN))).toBe(before);
     const from = formatAnchorHistory(anchor(FROM));
-    expect(from).toBe(`${before}\n\n${NOTE_FROM}`);
+    expect(before.endsWith(`\n\n${ACCOUNT_NAME_NOTE}`)).toBe(true);
+    const rows = before.slice(0, -`\n\n${ACCOUNT_NAME_NOTE}`.length);
+    expect(from).toBe(`${rows}\n\n${NOTE_FROM}\n\n${ACCOUNT_NAME_NOTE}`);
   });
 });
 
@@ -175,10 +178,10 @@ describe('withheld AI attribution — a locked row is never printed as a provena
     formula: '=A1+1',
   };
 
-  it('positive control: an unlocked row still prints its formatted line verbatim', () => {
+  it('positive control: an unlocked row keeps the value and the time of its formatted line', () => {
     const formatted = 'v3.0.0: 7 [=A1+1] — human_direct (by u-1) — 2026-11-02T10:00:00.000Z';
     expect(cellHistoryLine({ ...entry, provenance: 'human_direct', actorKind: 'human', formatted })).toBe(
-      `- ${formatted}`,
+      '- v3.0.0: 7 [=A1+1] — edited directly (account: Ada) — 2026-11-02T10:00:00.000Z',
     );
   });
 
@@ -190,7 +193,7 @@ describe('withheld AI attribution — a locked row is never printed as a provena
       drivingHuman: null,
       formatted: 'v3.0.0: 7 [=A1+1] — plan_locked (by u-1) — 2026-11-02T10:00:00.000Z',
     });
-    expect(line).toBe(`- v3.0.0: 7 [=A1+1] — ${MARK} (by u-1) — 2026-11-02T10:00:00.000Z`);
+    expect(line).toBe(`- v3.0.0: 7 [=A1+1] — ${MARK} (account: Ada) — 2026-11-02T10:00:00.000Z`);
     expect(line).not.toContain('plan_locked');
   });
 
@@ -210,7 +213,7 @@ describe('withheld AI attribution — a locked row is never printed as a provena
 
   it('Smartsheet: an unlocked row as before; a locked one names neither plan_locked nor "not recorded"', () => {
     const before = sheet([{ ...ssEntry, provenance: 'human_direct', actorKind: 'human', actorPlatformId: 'u-1' }]);
-    expect(before).toContain('— human_direct, by human u-1 (attribution high)');
+    expect(before).toContain('— edited directly, account: u-1 (attribution high)');
     expect(before).not.toContain("organization's plan");
     const locked = sheet(
       [{ ...ssEntry, provenance: 'plan_locked', actorKind: 'plan_locked', actorPlatformId: null }],

@@ -1,12 +1,13 @@
 import { aiAttributionFromBody, aiAttributionSuffix } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
 import { readFailureText } from '../unknown-id.js';
+import { accountNoteSuffix } from '../change-account-words.js';
 import { aiLinksUnavailableSuffix } from '../change-row-vocabulary.js';
 import {
   anchorHistoryUnavailableToolResult,
   isCellHistoryUnavailable,
 } from '../cell-history-unavailable.js';
-import { formatDocumentRow } from '../document-changes.js';
+import { documentRowAccount, formatDocumentRow } from '../document-changes.js';
 import {
   CURRENT,
   foldFreshness,
@@ -87,7 +88,8 @@ export function formatAnchorHistory(
   return (
     formatAnchorBody(response, freshness) +
     aiLinksUnavailableSuffix(response.aiLinksAvailable !== false) +
-    aiAttributionSuffix(aiAttributionFromBody(response))
+    aiAttributionSuffix(aiAttributionFromBody(response)) +
+    accountNoteSuffix(response.history.map(documentRowAccount))
   );
 }
 

@@ -154,6 +154,10 @@ describe('ENG-6757 — the changes resource serves the ledger rows', () => {
       snapshotId: snapshot,
       // ENG-8332 — the golden predates the field, so it parses as checked.
       aiLinksAvailable: true,
+      // Rows here name an account, so the body says what a name is.
+      accountNote:
+        'A name is the account a change was saved under. It does not say ' +
+        'whether a person or AI made the change.',
     });
   });
 });

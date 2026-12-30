@@ -8,10 +8,12 @@ import {
   billingRefusalCodeOf,
   billingRefusalToolResult,
 } from '../billing-refusal.js';
+import { accountNoteSuffix } from '../change-account-words.js';
 import { formatDocumentChanges } from '../document-changes.js';
 import {
   aiLinksUnavailableSuffix,
   formatSpreadsheetChangeRows,
+  rowAccount,
 } from '../change-row-vocabulary.js';
 import { fileChangesUnavailableText, readFileChanges } from '../file-changes.js';
 import { CHANGE_ROWS_PER_ANSWER } from '../ledger-sheet-page.js';
@@ -128,7 +130,8 @@ export function registerUnattributedChangesTool(
           // ENG-8332 — one note when the backend could not check AI links.
           const note =
             aiLinksUnavailableSuffix(read.aiLinksAvailable) +
-            aiAttributionSuffix(read.aiAttribution);
+            aiAttributionSuffix(read.aiAttribution) +
+            accountNoteSuffix(read.changes.map(rowAccount));
           return {
             content: [
               { type: 'text', text: formatSheetPage(read.sheetName, read, cursor) + note },
@@ -205,7 +208,8 @@ export function registerUnattributedChangesTool(
           content: [
             {
               type: 'text',
-              text: lines.join('\n') + note,
+              text:
+                lines.join('\n') + note + accountNoteSuffix(displayed.map(rowAccount)),
             },
           ],
         };

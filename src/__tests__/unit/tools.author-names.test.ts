@@ -135,6 +135,6 @@ describe('get_cell_history author rendering', () => {
       },
     ]);
 
-    expect(text).toContain('— by Sebastian Perez Lawrence');
+    expect(text).toContain('— account: Sebastian Perez Lawrence');
   });
 });

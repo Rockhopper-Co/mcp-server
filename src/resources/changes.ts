@@ -5,7 +5,21 @@ import {
   aiAttributionWithheldNote,
 } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
-import { fileChangesUnavailableText, readFileChanges } from '../file-changes.js';
+import { accountNote } from '../change-account-words.js';
+import { rowAccount } from '../change-row-vocabulary.js';
+import { documentRowAccount } from '../document-changes.js';
+import {
+  fileChangesUnavailableText,
+  readFileChanges,
+  type FileChangesRead,
+} from '../file-changes.js';
+
+/** The account each row of a served read names. */
+function namedAccounts(read: Exclude<FileChangesRead, { kind: 'unavailable' }>) {
+  if (read.kind === 'document') return read.response.rows.map(documentRowAccount);
+  const rows = read.kind === 'spreadsheet' ? read.page.changes : read.changes;
+  return rows.map(rowAccount);
+}
 
 export function registerChangeResources(
   server: McpServer,
@@ -56,11 +70,16 @@ export function registerChangeResources(
       // the organization's plan withheld AI attribution; the note a tool
       // appends rides along too, since a resource reader sees only the JSON.
       // Nothing is added when shown, so an entitled body keeps its bytes.
-      const note = aiAttributionWithheldNote(aiAttributionFromBody(body));
-      const served =
-        note === null || Array.isArray(body)
-          ? body
-          : { ...body, aiAttributionNote: note };
+      const withheld = aiAttributionWithheldNote(aiAttributionFromBody(body));
+      // Where a row names an account, the body says what a name is.
+      const account = accountNote(namedAccounts(read));
+      const served = Array.isArray(body)
+        ? body
+        : {
+            ...body,
+            ...(withheld === null ? {} : { aiAttributionNote: withheld }),
+            ...(account === null ? {} : { accountNote: account }),
+          };
       return {
         contents: [
           {

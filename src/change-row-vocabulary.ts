@@ -13,6 +13,7 @@
  * cannot read prints NO word — the change log draws no chip for it — rather
  * than the raw event type.
  */
+import { accountClause } from './change-account-words.js';
 import {
   cellSides,
   EMPTY_SIDE,
@@ -194,6 +195,8 @@ export interface SpreadsheetChangeRowInput {
   byUserPlatformId: string | null;
   /** ENG-2603 — resolved display name; absent on an older backend. */
   byUserName?: string | null;
+  /** What that account is (`accountWords`); absent on an older backend. */
+  accountBasis?: string | null;
   /** ENG-6757 — null where the route serves no first-seen clock (a band, a tab). */
   createdAt: string | null;
   /** ENG-8331 — absent on a caller that never read the field. */
@@ -216,6 +219,10 @@ function sheetPositions(oldValue: unknown, newValue: unknown): string {
     ? ''
     : `: position ${from + 1} → ${to + 1}`;
 }
+
+/** The account a row prints: the name first, the platform id as fallback. */
+export const rowAccount = (c: SpreadsheetChangeRowInput) =>
+  c.byUserName ?? c.byUserPlatformId;
 
 /** The word and the text after it on one known spreadsheet row. Total. */
 function knownRowParts(
@@ -266,12 +273,10 @@ export function formatSpreadsheetChangeRows(
             tail: `: ${cellSides(c.oldValue, c.newValue)}`,
           };
       const label = word ? ` (${word})` : '';
-      // ENG-2603 — see get-versions: name first, platform id as fallback.
-      const author = c.byUserName ?? c.byUserPlatformId;
-      const by = author ? ` — by ${author}` : '';
+      const account = accountClause(rowAccount(c), c.accountBasis);
       const at = c.createdAt ? ` — ${c.createdAt}` : '';
       const ai = aiLinksClause(c.aiLinks);
-      return `- **${c.sheetName}!${c.cellAddress}**${label}${tail}${by}${ai}${at}`;
+      return `- **${c.sheetName}!${c.cellAddress}**${label}${tail}${account}${ai}${at}`;
     })
     .join('\n');
 }
