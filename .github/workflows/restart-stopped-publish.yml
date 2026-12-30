@@ -1,0 +1,43 @@
+name: Restart a stopped publish
+
+# ENG-11114: `publish.yml` stops when the backend cannot serve this version
+# yet. This starts it again once the backend can. Decided in
+# scripts/restart-stopped-publish.mjs.
+#
+# A timer, and not a call from the backend's deploy: a call would need a stored
+# credential that may start runs here. GitHub runs a schedule from the default
+# branch only, and can start it some minutes late.
+#
+# It is not a check, and gates nothing.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+
+permissions: {}
+
+concurrency:
+  group: restart-stopped-publish
+  cancel-in-progress: false
+
+jobs:
+  restart:
+    name: Start a stopped publish again
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To start a run again.
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look at the newest publish of main and staging
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/restart-stopped-publish.mjs
