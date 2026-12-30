@@ -3,6 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { ApiClient } from './api-client.js';
+import { RockhopperApiError } from './api-error.js';
 import {
   AuthResolutionError,
   resolveExistingAuth,
@@ -141,7 +142,12 @@ async function serveWithToken(auth: ResolvedAuth): Promise<void> {
     grant = await runPreflight(apiClient, toStderr);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('401') || msg.includes('403')) {
+    if (err instanceof RockhopperApiError && err.status === 426) {
+      // ENG-11106: this version is below the backend's minimum. Asked first:
+      // the message names a version, and `2.1.401` would read as a 401 below
+      // and drop a good saved sign-in.
+      console.error(`Error: ${msg}`);
+    } else if (msg.includes('401') || msg.includes('403')) {
       // KI-225: preflight token rejection — the local auth-fail signal.
       log.warn(
         {

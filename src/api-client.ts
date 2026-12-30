@@ -9,6 +9,7 @@ import { classifyCapacityAnswer } from './rate-limit.js';
 import { getCorrelationId, getToolName } from './correlation.js';
 import { pathId } from './path-id.js';
 import { log } from './logger.js';
+import { clientIdentityHeaders, updateNeededMessage } from './client-identity.js';
 import {
   compareSurfaceHeaders,
   type CompareSheetPage,
@@ -412,6 +413,7 @@ export class ApiClient {
           //
           // Placed before the spread so a per-call header still wins.
           'X-Rockhopper-Surface': this.surface,
+          ...clientIdentityHeaders(this.surface),
           // ENG-8848: the MCP tool name, so the backend writes its per-call
           // audit row for stdio calls as it does for mcp-gateway. Absent
           // outside a tool-call scope. Before the spread: a per-call header
@@ -507,7 +509,8 @@ export class ApiClient {
       }
       throw new RockhopperApiError(
         response.status,
-        `Rockhopper API ${response.status}: ${response.statusText} — ${body}`,
+        updateNeededMessage(response.status, body) ??
+          `Rockhopper API ${response.status}: ${response.statusText} — ${body}`,
         parseErrorField(body, 'code'),
         parseErrorField(body, 'reason'),
         parseErrorField(body, 'message'),
