@@ -67,9 +67,9 @@ function coverageNotes(response: DocumentAnchorHistory): string[] {
     );
   }
   if (response.truncated) {
+    // The backend keeps the newest changes and cuts the oldest.
     notes.push(
-      'More changes exist than are shown here; the most recent ones are not ' +
-        'listed.',
+      'More changes exist than are shown here; the oldest are not listed.',
     );
   }
   return notes;
