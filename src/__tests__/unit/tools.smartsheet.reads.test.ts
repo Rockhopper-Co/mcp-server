@@ -146,7 +146,7 @@ describe('get_cell_history by row and column id', () => {
     const text = result.content[0].text;
     expect(text).toContain('2 change(s), oldest first');
     expect(text).toContain('"draft" -> "final"');
-    expect(text).toContain('by human ss-user-1');
+    expect(text).toContain('webhook, account: ss-user-1 (');
     expect(text).toContain('only the first and last values are kept');
   });
 

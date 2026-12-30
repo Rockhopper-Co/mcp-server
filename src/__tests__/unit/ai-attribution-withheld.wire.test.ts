@@ -68,6 +68,9 @@ function wired(wire: Wire) {
 }
 
 const cellArgs = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
+const ACCOUNT_NOTE =
+  'A name is the account a change was saved under. It does not say whether a ' +
+  'person or AI made the change.';
 const text = (r: { content: Array<{ text: string }> }) => r.content[0].text;
 
 const human = {
@@ -95,7 +98,8 @@ describe('get_cell_history — withheld AI attribution over the wire', () => {
   it('positive control: an entitled answer (header shown, or none) renders as before', async () => {
     const before =
       'Cell A1 on "Sheet1" — 1 change(s):\n\n' +
-      '- v1.0.0: 5 — human_direct (by u-1) — 2026-10-01T00:00:00.000Z';
+      '- v1.0.0: 5 — edited directly (account: u-1) — 2026-10-01T00:00:00.000Z\n\n' +
+      ACCOUNT_NOTE;
     expect(text(await wired({ body: [human] }).handler(cellArgs))).toBe(before);
     const shown = wired({ body: [human], headers: { 'X-AI-Attribution': 'shown' } });
     expect(text(await shown.handler(cellArgs))).toBe(before);
@@ -107,8 +111,8 @@ describe('get_cell_history — withheld AI attribution over the wire', () => {
       headers: { 'X-AI-Attribution': 'plan_locked' },
     });
     const out = text(await handler(cellArgs));
-    expect(out).toContain('- v1.0.0: 5 — human_direct (by u-1) — 2026-10-01T00:00:00.000Z');
-    expect(out).toContain(`- v2.0.0: 6 — ${MARK} (by u-1) — 2026-11-02T00:00:00.000Z`);
+    expect(out).toContain('- v1.0.0: 5 — edited directly (account: u-1) — 2026-10-01T00:00:00.000Z');
+    expect(out).toContain(`- v2.0.0: 6 — ${MARK} (account: u-1) — 2026-11-02T00:00:00.000Z`);
     expect(out.split(NOTE_UNKNOWN)).toHaveLength(2);
     expect(out).not.toContain('plan_locked');
   });
@@ -128,7 +132,10 @@ describe('get_cell_history — withheld AI attribution over the wire', () => {
       formatted: 'v1.2.0: 5 — human_direct (by Bob) — between 2026-11-01T23:00:00.000Z and 2026-11-02T00:00:00.000Z',
     };
     const { handler } = wired({ body: [accepted], headers: { 'X-AI-Attribution': 'plan_locked' } });
-    expect(text(await handler(cellArgs))).toContain(`- ${accepted.formatted} — ${MARK}\n`);
+    expect(text(await handler(cellArgs))).toContain(
+      '- v1.2.0: 5 — edited directly (account: Bob) — between 2026-11-01T23:00:00.000Z ' +
+        `and 2026-11-02T00:00:00.000Z — ${MARK}\n`,
+    );
   });
 
   it('renders plan_excludes_feature by its code, not as a generic failure', async () => {

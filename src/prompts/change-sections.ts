@@ -1,5 +1,6 @@
 import { aiAttributionFromBody, aiAttributionSuffix } from '../ai-attribution.js';
-import { formatSpreadsheetChangeRows } from '../change-row-vocabulary.js';
+import { accountNoteSuffix } from '../change-account-words.js';
+import { formatSpreadsheetChangeRows, rowAccount } from '../change-row-vocabulary.js';
 import { formatDocumentChanges } from '../document-changes.js';
 import {
   fileChangesUnavailableText,
@@ -28,13 +29,16 @@ export function changeSummarySection(read: FileChangesRead): string {
       // ENG-6917 — the tool's shared row vocabulary, never a prompt-local copy,
       // so a structural row (a sheet moved, a row inserted) is NAMED rather
       // than printed as a raw cell edit.
-      const body = rows.length ? formatSpreadsheetChangeRows(rows.slice(0, 20)) : 'None';
-      // The documents' renderer appends the withheld-by-plan note itself.
+      const shown = rows.slice(0, 20);
+      const body = rows.length ? formatSpreadsheetChangeRows(shown) : 'None';
+      // The documents' renderer appends both notes itself.
       const attribution =
         read.kind === 'spreadsheet'
           ? aiAttributionFromBody(read.page)
           : read.aiAttribution;
-      return `## Unattributed Changes (${total} total)\n${body}${aiAttributionSuffix(attribution)}`;
+      const notes =
+        aiAttributionSuffix(attribution) + accountNoteSuffix(shown.map(rowAccount));
+      return `## Unattributed Changes (${total} total)\n${body}${notes}`;
     }
   }
 }

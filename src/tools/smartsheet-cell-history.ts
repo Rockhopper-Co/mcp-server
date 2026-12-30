@@ -6,6 +6,7 @@ import {
 } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
 import { readFailureText } from '../unknown-id.js';
+import { accountNoteSuffix, causeWords } from '../change-account-words.js';
 import {
   anchorHistoryUnavailableToolResult,
   isCellHistoryUnavailable,
@@ -61,16 +62,27 @@ function valueText(stored: unknown): string {
   return cell.v === undefined ? '(empty)' : JSON.stringify(cell.v);
 }
 
+/** An id that carries an address or an application's name prints only that. */
+const ID_PREFIX = /^smartsheet-(?:email|app):/;
+
+const actorName = (entry: SmartsheetCellHistoryEntry): string | null =>
+  entry.actorName ?? entry.actorPlatformId?.replace(ID_PREFIX, '') ?? null;
+
+/** Smartsheet named an application on the change, which is not an account. */
+const isTool = (entry: SmartsheetCellHistoryEntry): boolean =>
+  entry.actorKind === 'application';
+
 /**
  * A withheld AI actor arrives as `actorKind: 'plan_locked'` with its id
  * nulled; it was recorded, so it never reads as "actor not recorded", and
- * `plan_locked` is never printed as a kind of actor.
+ * `plan_locked` is never printed as a kind of actor. No other kind is printed
+ * either: "by person X" would say that a person made the change.
  */
 function actorText(entry: SmartsheetCellHistoryEntry): string {
   if (isPlanLocked(entry.actorKind)) return 'actor not shown';
-  if (!entry.actorPlatformId) return 'actor not recorded';
-  const kind = entry.actorKind ? `${entry.actorKind} ` : '';
-  return `by ${kind}${entry.actorPlatformId}`;
+  const name = actorName(entry);
+  if (!name) return 'actor not recorded';
+  return isTool(entry) ? `tool: ${name}` : `account: ${name}`;
 }
 
 function entryText(entry: SmartsheetCellHistoryEntry): string {
@@ -79,7 +91,7 @@ function entryText(entry: SmartsheetCellHistoryEntry): string {
     ? ' [several writes were seen between two reads; only the first and last values are kept]'
     : '';
   const withheld = isPlanLocked(entry.provenance) || isPlanLocked(entry.actorKind);
-  const source = isPlanLocked(entry.provenance) ? 'source not shown' : entry.provenance;
+  const source = isPlanLocked(entry.provenance) ? 'source not shown' : causeWords(entry.provenance);
   return (
     `- ${when}: ${valueText(entry.fromValue)} -> ${valueText(entry.toValue)}` +
     ` — ${source}, ${actorText(entry)}` +
@@ -88,14 +100,15 @@ function entryText(entry: SmartsheetCellHistoryEntry): string {
   );
 }
 
-/** The rendered answer, plus the withheld-by-plan note the body carries. */
+/** The rendered answer, the withheld-by-plan note, and what a name is. */
 export function formatSmartsheetCellHistory(
   response: SmartsheetCellHistory,
   updating: { retryAfterSeconds: number } | null,
 ): string {
   return (
     formatSmartsheetBody(response, updating) +
-    aiAttributionSuffix(aiAttributionFromBody(response))
+    aiAttributionSuffix(aiAttributionFromBody(response)) +
+    accountNoteSuffix(response.history.filter((e) => !isTool(e)).map(actorName))
   );
 }
 
