@@ -2,49 +2,71 @@
  * The sentence that says what a name on a change is. It ends every answer
  * that names an account, once, and is absent from an answer that names none.
  */
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { McpServer } from '@modelcontextprotocol/server';
 import { describe, expect, it } from 'vitest';
 
+import { ApiClient } from '../../api-client.js';
 import { registerPrompts } from '../../prompts/index.js';
 import { registerResources } from '../../resources/index.js';
 import type { SmartsheetCellHistoryEntry } from '../../smartsheet-types.js';
 import { registerTools } from '../../tools/index.js';
 import { formatSmartsheetCellHistory } from '../../tools/smartsheet-cell-history.js';
 import { serveLedger, servedCell } from './ledger-mock.js';
-import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
+import { createMockApiClient } from './test-helpers.js';
 
 const NOTE =
   'A name is the account a change was saved under. It does not say whether a ' +
   'person or AI made the change.';
 const AT = '2026-12-29T10:00:00.000Z';
 
-type Api = ReturnType<typeof createMockApiClient>;
+/** A real ApiClient whose every route is a mock, so nothing needs a cast. */
+const mockedClient = () =>
+  Object.assign(new ApiClient({ baseUrl: 'https://api.test', token: 't' }), createMockApiClient());
 
-const toolText = async (api: Api, name: string, args: Record<string, unknown>) => {
-  const server = createMockMcpServer();
-  registerTools(server as never, api as never);
-  const call = server.registerTool.mock.calls.find((c) => c[0] === name);
-  return (await call?.[2](args)).content[0].text as string;
-};
+/** Asks a real MCP client of every tool, prompt and resource over `api`. */
+async function asking<T>(api: ApiClient, ask: (client: Client) => Promise<T>): Promise<T> {
+  const server = new McpServer({ name: 'account-note', version: '0.0.0' });
+  registerTools(server, api);
+  registerPrompts(server, api);
+  registerResources(server, api);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'account-note', version: '0.0.0' }, { capabilities: {} });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  try {
+    return await ask(client);
+  } finally {
+    await client.close();
+  }
+}
 
-const summary = async (api: Api) => {
-  const server = createMockMcpServer();
-  registerPrompts(server as never, api as never);
-  const call = server.registerPrompt.mock.calls.find((c) => c[0] === 'summarize-file-changes');
-  return (await call?.[2]({ fileMsId: 'file-1' })).messages[0].content.text as string;
-};
+const toolText = (api: ApiClient, name: string, args: Record<string, unknown>) =>
+  asking(api, async (client) => {
+    const { content } = await client.callTool({ name, arguments: args });
+    return content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
+  });
 
-const resource = async (api: Api) => {
-  const server = createMockMcpServer();
-  registerResources(server as never, api as never);
-  const call = server.registerResource.mock.calls.find((c) => c[0] === 'unattributed-changes');
-  const uri = new URL('rockhopper://files/file-1/changes');
-  const result = await call?.[3](uri, { fileMsId: 'file-1' });
-  return JSON.parse(result.contents[0].text) as Record<string, unknown>;
-};
+const summary = (api: ApiClient) =>
+  asking(api, async (client) => {
+    const { messages } = await client.getPrompt({
+      name: 'summarize-file-changes',
+      arguments: { fileMsId: 'file-1' },
+    });
+    return messages.map(({ content }) => (content.type === 'text' ? content.text : '')).join('\n');
+  });
+
+const resource = (api: ApiClient) =>
+  asking(api, async (client) => {
+    const { contents } = await client.readResource({ uri: 'rockhopper://files/file-1/changes' });
+    const body: unknown = JSON.parse(
+      contents.map((part) => ('text' in part ? part.text : '')).join(''),
+    );
+    return body;
+  });
 
 /** A workbook with one changed cell, under Ada's account or nobody's. */
 const workbook = (named: boolean) => {
-  const api = createMockApiClient();
+  const api = mockedClient();
   const who = named
     ? { byUserPlatformId: 'u-1', byUserName: 'Ada' }
     : { byUserPlatformId: null, byUserName: null };
@@ -53,7 +75,7 @@ const workbook = (named: boolean) => {
 };
 
 const cellHistory = (named: boolean) => {
-  const api = createMockApiClient();
+  const api = mockedClient();
   api.getCellHistory.mockResolvedValue([
     { versionId: 'v1.0.0', value: 5, changedBy: named ? 'Ada' : null, changedAt: AT, aiLinks: [] },
   ]);
@@ -78,7 +100,7 @@ const documentRow = (named: boolean) => ({
 });
 
 const documentFile = (named: boolean) => {
-  const api = createMockApiClient();
+  const api = mockedClient();
   api.getEnrolledFile.mockResolvedValue({
     internalId: 11,
     platformId: 'file-1',
@@ -96,7 +118,7 @@ const documentFile = (named: boolean) => {
 };
 
 const paragraph = (named: boolean) => {
-  const api = createMockApiClient();
+  const api = mockedClient();
   api.getAnchorHistory.mockResolvedValue({
     documentType: 'text',
     anchorId: 'p-1',
@@ -159,8 +181,8 @@ describe('the note on what a name is', () => {
   });
 
   it('the changes resource carries it beside the rows, for a workbook and a document', async () => {
-    expect((await resource(workbook(true))).accountNote).toBe(NOTE);
-    expect((await resource(documentFile(true))).accountNote).toBe(NOTE);
+    expect(await resource(workbook(true))).toHaveProperty('accountNote', NOTE);
+    expect(await resource(documentFile(true))).toHaveProperty('accountNote', NOTE);
     expect(await resource(workbook(false))).not.toHaveProperty('accountNote');
     expect(await resource(documentFile(false))).not.toHaveProperty('accountNote');
   });
