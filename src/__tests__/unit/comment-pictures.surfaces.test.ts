@@ -36,6 +36,12 @@ const comment = (over: Record<string, unknown> = {}) => ({
 const withPictures = comment({ pictures: [picture('p-1'), picture('p-2')] });
 const picturesAlone = comment({ message: '', pictures: [picture('p-1'), picture('p-2')] });
 
+/** What an edit can leave: no text and no pictures. */
+const EMPTY: [string, Record<string, unknown>][] = [
+  ['an empty list', { message: '', pictures: [] }],
+  ['no field, from an older backend', { message: '' }],
+];
+
 /** A real ApiClient whose every route is a mock, so nothing needs a cast. */
 const mockedClient = () =>
   Object.assign(new ApiClient({ baseUrl: 'https://api.test', token: 't' }), createMockApiClient());
@@ -118,6 +124,10 @@ describe('get_file_comments', () => {
       `**Ada**: See the totals — ${AT} (id: 201)`,
     );
   });
+
+  it.each(EMPTY)('prints nothing for no text and %s', async (_name, over) => {
+    expect(await toolText(serving(comment(over)))).toContain(`**Ada**:  — ${AT} (id: 201)`);
+  });
 });
 
 describe('the unresolved-comments prompt', () => {
@@ -125,6 +135,10 @@ describe('the unresolved-comments prompt', () => {
     const text = await promptText(serving(withPictures, picturesAlone));
     expect(text).toContain(`"See the totals ${TWO}" (${AT})`);
     expect(text).toContain(`"${TWO}" (${AT})`);
+  });
+
+  it.each(EMPTY)('prints nothing for no text and %s', async (_name, over) => {
+    expect(await promptText(serving(comment(over)))).toContain(`**Ada**: "" (${AT})`);
   });
 });
 
@@ -158,6 +172,17 @@ describe('the resources that serve comments', () => {
     const body = await resource(api, 'rockhopper://reviews/401');
     expect(body).toMatchObject({ id: 401, subject: 'Q1', comments: served });
     expect(JSON.stringify(body)).not.toMatch(/objectKey|sha256/);
+  });
+
+  it.each(EMPTY)('serve an empty message for no text and %s', async (_name, over) => {
+    const api = serving(comment(over));
+    api.getReview.mockResolvedValue({ id: 401, comments: [comment(over)] });
+    expect(await resource(api, 'rockhopper://files/file-1/comments')).toMatchObject([
+      { message: '' },
+    ]);
+    expect(await resource(api, 'rockhopper://reviews/401')).toMatchObject({
+      comments: [{ message: '' }],
+    });
   });
 
   it("a review prints a mention in a comment as a name, not the person's address", async () => {
