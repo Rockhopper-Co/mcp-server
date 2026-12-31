@@ -517,9 +517,20 @@ export interface FileVersion {
   byUserName?: string | null;
 }
 
+/** A picture on a comment, as backend `CommentPictureView` describes it. */
+export interface CommentPicture {
+  id: string;
+  contentType: string;
+  width: number;
+  height: number;
+}
+
 export interface FileChat {
   internalId: number;
+  /** Empty when the comment is only pictures. */
   message: string;
+  /** Absent from a backend that does not know pictures. */
+  pictures?: CommentPicture[];
   source: string;
   cellReference: string | null;
   resolved: boolean;
@@ -572,6 +583,8 @@ export interface ReviewRequest {
   updatedAt: string;
   requester?: UserSummary;
   reviewRecords?: ReviewRecord[];
+  /** Only on the answer for one review. */
+  comments?: FileChat[];
 }
 
 export interface ReviewRecord {

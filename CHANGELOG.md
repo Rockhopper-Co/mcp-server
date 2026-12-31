@@ -17,9 +17,17 @@ All notable changes to this project are documented here. Follows
   address, never the kind of actor. The `summarize-file-changes` prompt asks which
   accounts changes were saved under, not who made them. Who made a version still
   reads "by".
+- **A comment says how many pictures it has** (ENG-11638). `get_file_comments`, the
+  `unresolved-comments` prompt and the file-comments and review resources print
+  "[2 pictures, open in Rockhopper to see them]" after the text, or alone when the
+  comment has no text. The two resources also list each picture's id, type and size.
 
 ### Fixed
 
+- **`add_comment` states `openWorldHint: true`** (ENG-11638). A comment on a
+  Smartsheet sheet is also sent to Smartsheet. A host may now ask before the call.
+- **The review resource prints a mention in a comment as a name** (ENG-11638). It
+  served the stored form, which holds the person's email address.
 - **A paragraph's or shape's history that is cut says the oldest changes are not listed** (ENG-8135).
   The note said the most recent ones were missing, but those are the ones shown.
 - **A write the server cannot fully store says that nothing was changed** (ENG-11115).
