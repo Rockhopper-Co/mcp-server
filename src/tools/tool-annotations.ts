@@ -14,8 +14,8 @@
  *   performs only additive ones. A tool that changes or removes an existing
  *   record states `true`, whether or not the change can be undone. Always
  *   `false` for a read tool.
- * - `openWorldHint` — the call reaches Microsoft (Graph) or Google (Drive)
- *   rather than only Rockhopper's own stored data.
+ * - `openWorldHint` — the call reaches Microsoft (Graph), Google (Drive) or
+ *   Smartsheet rather than only Rockhopper's own stored data.
  *
  * `idempotentHint` stays optional: it only means something for a write.
  *
