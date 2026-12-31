@@ -1,7 +1,7 @@
 import { ResourceTemplate } from '@modelcontextprotocol/server';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ApiClient } from '../api-client.js';
-import { renderCommentTreeMentions } from '../mentions.js';
+import { renderCommentTree } from '../comment-text.js';
 
 export function registerCommentResources(
   server: McpServer,
@@ -20,7 +20,7 @@ export function registerCommentResources(
       mimeType: 'application/json',
     },
     async (uri, { fileMsId }) => {
-      const comments = renderCommentTreeMentions(
+      const comments = renderCommentTree(
         await api.getFileComments(fileMsId as string),
       );
       return {

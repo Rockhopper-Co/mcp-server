@@ -42,14 +42,3 @@ export function renderMentions(message: string): string {
     },
   );
 }
-
-/** Apply {@link renderMentions} to a comment tree, replies included. */
-export function renderCommentTreeMentions<
-  T extends { message: string; replies?: T[] },
->(comments: T[]): T[] {
-  return comments.map((c) => ({
-    ...c,
-    message: renderMentions(c.message),
-    ...(c.replies ? { replies: renderCommentTreeMentions(c.replies) } : {}),
-  }));
-}
