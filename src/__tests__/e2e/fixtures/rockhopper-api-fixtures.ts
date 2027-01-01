@@ -921,6 +921,16 @@ export function handleMockRockhopperRequest(
             fromValue: { v: 'Net 30 days' },
             toValue: { v: 'Net 60 days' },
             truncated: false,
+            lineCharAddress: {
+              from: {
+                start: { line: 412, char: 18, page: 7, pageLine: 1 },
+                end: { line: 412, char: 20, page: 7, pageLine: 1 },
+              },
+              to: {
+                start: { line: 415, char: 18, page: 7, pageLine: 3 },
+                end: { line: 415, char: 20, page: 7, pageLine: 3 },
+              },
+            },
           },
         ],
         truncated: false,

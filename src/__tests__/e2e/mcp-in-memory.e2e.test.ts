@@ -2,6 +2,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiClient } from '../../api-client.js';
 import { createServer } from '../../server.js';
+import type { LineCharAddress } from '../../types.js';
 import {
   startMockRockhopperApiServer,
   stopMockRockhopperApiServer,
@@ -585,6 +586,8 @@ describe('MCP in-memory protocol e2e', () => {
     expect(text).toContain('w14-paraId-7A3B');
     expect(text).toContain('Net 30 days');
     expect(text).toContain('Net 60 days');
+    // ENG-11702 — the line and character, beside the id.
+    expect(text).toContain('**w14-paraId-7A3B**, line 412:18 → 415:18 (text)');
     expect(result.isError).toBeFalsy();
   });
 
@@ -623,9 +626,17 @@ describe('MCP in-memory protocol e2e', () => {
     const result = await client.readResource({
       uri: 'rockhopper://files/file-docx/changes',
     });
-    const served = JSON.parse(String((result.contents[0] as { text: string }).text));
+    const body = String((result.contents[0] as { text: string }).text);
+    const served = JSON.parse(body);
     expect(served.rows[0].anchorProviderId).toBe('w14-paraId-7A3B');
     expect(served.rows[0].fromValue).toEqual({ v: 'Net 30 days' });
+    const placed: { rows: { lineCharAddress?: LineCharAddress }[] } = JSON.parse(body);
+    expect(placed.rows[0]?.lineCharAddress?.to?.start).toEqual({
+      line: 415,
+      char: 18,
+      page: 7,
+      pageLine: 3,
+    });
     expect(served.declineReason).toBeNull();
   });
 

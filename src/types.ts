@@ -656,6 +656,29 @@ export interface PaginatedUnattributedResponse {
   aiLinksAvailable: boolean;
 }
 
+/** ENG-11702 — a place in a document, each number counted from 1; backend `LineCharPointDto`. */
+export interface LineCharPoint {
+  line: number;
+  char: number;
+  page?: number | null;
+  pageLine?: number | null;
+}
+
+/** `end` is the place just after the last character. */
+export interface LineCharSpan {
+  start: LineCharPoint;
+  end: LineCharPoint;
+}
+
+/**
+ * Where a change is: `from` in the earlier version (absent on an added
+ * paragraph), `to` in the later one (absent on a removed one).
+ */
+export interface LineCharAddress {
+  from?: LineCharSpan;
+  to?: LineCharSpan;
+}
+
 /**
  * ENG-5397 — one paragraph (Word) or shape (PowerPoint) change, mirroring the
  * backend's `DocumentChangeRowDto`
@@ -705,6 +728,8 @@ export interface DocumentChangeRow {
   toValue: { v?: unknown; f?: unknown } | null;
   /** True when THIS ROW's text was capped; the list's own cap is on the envelope. */
   truncated: boolean;
+  /** ENG-11702 — the change's line and character; absent while they are not known. */
+  lineCharAddress?: LineCharAddress;
   /** ENG-8331 — the AI prompts linked to this change; the schema defaults it to `[]`. */
   aiLinks?: AiLink[];
   /** ENG-8332 — the editor's display name; printed in place of the id when set. */
