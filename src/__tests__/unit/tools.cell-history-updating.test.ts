@@ -13,6 +13,7 @@ import { ApiClient } from '../../api-client.js';
 import { freshnessFromHeaders } from '../../ledger-freshness.js';
 import { DEFAULT_RETRY_AFTER_SECONDS } from '../../not-ready.js';
 import { registerTools } from '../../tools/index.js';
+import { serveLedger } from './ledger-mock.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 const UPDATING = JSON.stringify({
@@ -84,7 +85,8 @@ describe('get_cell_history — an updating history says so (ENG-7243)', () => {
   });
 
   it('positive control: an empty list WITHOUT the header is still a real zero', async () => {
-    const { handler } = wired({ body: [] });
+    const { handler, api } = wired({ body: [] });
+    serveLedger(api, []);
     const out = text(await handler(cellArgs));
     expect(out).toBe('No history found for A1 on "Sheet1".');
   });

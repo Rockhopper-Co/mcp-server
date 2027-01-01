@@ -50,6 +50,11 @@ All notable changes to this project are documented here. Follows
   Every id placed in a request path is now encoded, and an id that is empty, is
   `.` or `..`, or holds `/`, `\`, `?`, `#`, `%` or a control character is refused
   before the request is sent. Ids Rockhopper returns work as before.
+- **`get_cell_history` shows a change that is not in a saved version yet** (ENG-9273).
+  A cell that `get_unattributed_changes` listed as changed could answer "No history
+  found". An empty history is now checked against the change list first, and the
+  cell's row is shown as the list shows it. When the list is still updating, or is
+  too long to check for one cell, the answer says so and claims no absence.
 - **`rename_file`, `resolve_comment`, `approve_review` and `unlink_erp_record`
   state `destructiveHint: true`** (ENG-11269). Each changes or removes an
   existing record, and the MCP specification reserves `false` for tools that
