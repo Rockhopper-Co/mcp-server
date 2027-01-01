@@ -6,6 +6,11 @@ import {
   type AiAttribution,
   type PLAN_LOCKED,
 } from './ai-attribution.js';
+import {
+  bodyIsUpdating,
+  freshnessWireField,
+  type FreshnessWireField,
+} from './ledger-freshness.js';
 import type { PaginatedUnattributedResponse, UnattributedChange } from './types.js';
 import {
   BAND_KINDS,
@@ -133,7 +138,9 @@ export function sheetPageRows(page: CompareSheetPage): UnattributedChange[] {
  * serialises exactly as it always did. Renderers read it back with
  * `aiAttributionFromBody`.
  */
-export interface AttributedLedgerPage extends PaginatedUnattributedResponse {
+export interface AttributedLedgerPage
+  extends PaginatedUnattributedResponse,
+    FreshnessWireField {
   aiAttribution?: typeof PLAN_LOCKED;
   lockedFrom?: string | null;
 }
@@ -196,12 +203,14 @@ export async function readLedgerPage(
   const rows: UnattributedChange[] = [];
   let aiLinksAvailable = true;
   let aiAttribution: AiAttribution = AI_ATTRIBUTION_SHOWN;
+  let updating = false;
   if (cursor) {
     state = decode(cursor);
   } else {
     const summary = await api.getCompareSummary(enrolledFileInternalId);
     aiLinksAvailable = linksChecked(summary);
     aiAttribution = aiAttributionFromBody(summary);
+    updating = bodyIsUpdating(summary);
     const sheets = summary.sheets.filter(
       (s) => s.cellChangeCount + s.rowColumnChangeCount > 0,
     );
@@ -228,6 +237,7 @@ export async function readLedgerPage(
     rows.push(...sheetPageRows(page));
     aiLinksAvailable &&= linksChecked(page);
     aiAttribution = mergeAiAttribution(aiAttribution, aiAttributionFromBody(page));
+    updating ||= bodyIsUpdating(page);
     state = page.nextCursor
       ? { ...state, c: page.nextCursor }
       : { ...state, q: state.q.slice(1), c: null };
@@ -240,5 +250,6 @@ export async function readLedgerPage(
     snapshotId: state.s,
     aiLinksAvailable,
     ...aiAttributionWireFields(aiAttribution),
+    ...freshnessWireField(updating),
   };
 }

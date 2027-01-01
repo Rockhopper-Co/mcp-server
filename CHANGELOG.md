@@ -33,6 +33,12 @@ All notable changes to this project are documented here. Follows
 - **A write the server cannot fully store says that nothing was changed** (ENG-11115).
   Rockhopper can refuse a write that has a field it does not know yet. The tool now
   says so and names the field, instead of printing a raw HTTP error.
+- **A change list that is still updating says so** (ENG-5898).
+  When Rockhopper's record of a file is behind the file, or could not be read, the
+  server already marked the list `updating` and this package dropped the mark, so a
+  list with no rows read "No unattributed changes found". `get_unattributed_changes`,
+  the changes resource and the two change prompts now open with the same
+  `UPDATING — incomplete:` line as `get_cell_history`, and never call it "no changes".
 - **A version Rockhopper no longer accepts says so** (ENG-11106). Every request now
   names the package version. When Rockhopper refuses it as too old, the tool, or
   the launch, answers with the version to update to instead of a raw HTTP error.
