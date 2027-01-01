@@ -105,6 +105,31 @@ export const FoldStatusSchema = z
   })
   .passthrough();
 
+const LineCharPointSchema = z.object({
+  line: z.number().int().min(1),
+  char: z.number().int().min(1),
+  page: z.number().nullable().optional(),
+  pageLine: z.number().nullable().optional(),
+});
+const LineCharSpanSchema = z.object({
+  start: LineCharPointSchema,
+  end: LineCharPointSchema,
+});
+
+/**
+ * ENG-11702 — a change's line and character (backend `LineCharAddressDto`). An
+ * address that does not read whole is dropped, never half kept: without its
+ * earlier side a change would read as an added paragraph. The read goes on.
+ */
+const LineCharAddressSchema = z
+  .object({
+    from: LineCharSpanSchema.optional(),
+    to: LineCharSpanSchema.optional(),
+  })
+  .passthrough()
+  .optional()
+  .catch(undefined);
+
 /** One paragraph or shape change (ENG-5397). Passthrough: the served row
  * carries more fields than this client renders, and an added one must not
  * fail the parse. */
@@ -125,6 +150,7 @@ export const DocumentChangeRowSchema = z
     fromValue: z.record(z.string(), z.unknown()).nullable().default(null),
     toValue: z.record(z.string(), z.unknown()).nullable().default(null),
     truncated: z.boolean().default(false),
+    lineCharAddress: LineCharAddressSchema,
     aiLinks: AiLinksSchema,
   })
   .passthrough();

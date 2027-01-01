@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { LINE_PLACE_HELP } from '../line-place.js';
 import { readAnchorHistory } from './anchor-history-read.js';
 import { readCellHistory } from './cell-history-read.js';
 import { parseCellAddress, sheetNamesAgree } from './cell-address.js';
@@ -129,6 +130,7 @@ export function registerGetCellHistoryTool(
         'document or slide deck (a Word document, a PowerPoint deck). The ' +
         'anchorId is the `anchorProviderId` a document change carries in ' +
         'get_unattributed_changes (shown in parentheses after each change). ' +
+        LINE_PLACE_HELP +
         'A Smartsheet cell takes `sheetName` + `cellAddress` too, as the ' +
         'change list shows it (B5 or Plan!B5). That address is where the ' +
         'cell sits now, so ask a moved row by its new address. ' +

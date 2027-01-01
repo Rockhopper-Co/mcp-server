@@ -585,6 +585,8 @@ describe('MCP in-memory protocol e2e', () => {
     expect(text).toContain('w14-paraId-7A3B');
     expect(text).toContain('Net 30 days');
     expect(text).toContain('Net 60 days');
+    // ENG-11702 — the line and character, beside the id.
+    expect(text).toContain('**w14-paraId-7A3B**, line 412:18 → 415:18 (text)');
     expect(result.isError).toBeFalsy();
   });
 
@@ -626,6 +628,12 @@ describe('MCP in-memory protocol e2e', () => {
     const served = JSON.parse(String((result.contents[0] as { text: string }).text));
     expect(served.rows[0].anchorProviderId).toBe('w14-paraId-7A3B');
     expect(served.rows[0].fromValue).toEqual({ v: 'Net 30 days' });
+    expect(served.rows[0].lineCharAddress.to.start).toEqual({
+      line: 415,
+      char: 18,
+      page: 7,
+      pageLine: 3,
+    });
     expect(served.declineReason).toBeNull();
   });
 

@@ -28,6 +28,7 @@
 import { aiAttributionFromBody, aiAttributionSuffix } from './ai-attribution.js';
 import { accountClause, accountNoteSuffix } from './change-account-words.js';
 import { openWithFreshness } from './ledger-freshness.js';
+import { linePlace } from './line-place.js';
 import {
   aiLinksClause,
   aiLinksUnavailableSuffix,
@@ -149,6 +150,9 @@ export const documentRowAccount = (row: DocumentChangeRow) =>
  *
  * ENG-6608 — the kind reads in the change log's word, never the ledger's
  * event type; a kind this build cannot read prints no word at all.
+ *
+ * ENG-11702 — a paragraph whose line and character are known says them after
+ * its id, which stays first: it is what the next read is asked by.
  */
 export function formatDocumentRow(row: DocumentChangeRow): string {
   const unit = row.anchorLabel
@@ -162,8 +166,9 @@ export function formatDocumentRow(row: DocumentChangeRow): string {
   const when = row.occurredAt ?? row.firstObservedAt;
   const capped = row.truncated ? ' [text shortened]' : '';
   const label = documentChangeLabel(row.changeKind, row.anchorProviderId);
+  const place = linePlace(row.lineCharAddress);
   return (
-    `- **${where}**${label ? ` (${label})` : ''}: ` +
+    `- **${where}**${place ? `, ${place}` : ''}${label ? ` (${label})` : ''}: ` +
     `${rowSides(row, documentChangeWord(row.changeKind))}` +
     `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`
   );

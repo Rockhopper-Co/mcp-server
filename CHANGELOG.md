@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Follows
 
 ## [Unreleased]
 
+### Added
+
+- **A paragraph's change says its line and character** (ENG-11702). Where Rockhopper
+  knows it, a row of `get_unattributed_changes` or `get_cell_history` on a Word, Google
+  Docs or text file reads `line 412:18 → 415:18`, counted from the start of the
+  document, as the change log does. The changes resource carries `lineCharAddress`.
+
 ### Changed
 
 - **A change names the account it was saved under, and no longer says "by" that name.**
