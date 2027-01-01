@@ -224,7 +224,7 @@ export async function readCellHistory(
     // positive claim about the cell, and an updating zero is not one.
     const text =
       freshness.state === 'updating'
-        ? `${updatingLine(count, freshness.retryAfterSeconds)}\n\n` +
+        ? `${updatingLine(count, freshness)}\n\n` +
           (count ? `${listed}:\n\n${summary}` : `${listed} so far.`)
         : count
           ? `${listed}:\n\n${summary}`

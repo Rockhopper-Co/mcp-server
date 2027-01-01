@@ -11,6 +11,7 @@ import { documentRowAccount, formatDocumentRow } from '../document-changes.js';
 import {
   CURRENT,
   foldFreshness,
+  bodyFreshness,
   mergeFreshness,
   updatingLine,
   type ReadFreshness,
@@ -107,7 +108,7 @@ function formatAnchorBody(
       .map((row) => formatDocumentRow(row) + versionNote(row.boundVersionId))
       .join('\n');
     return [
-      updatingLine(n, freshness.retryAfterSeconds),
+      updatingLine(n, freshness),
       '',
       `Element "${response.anchorId}" — ${n} change(s) so far, oldest first` +
         (n ? ':' : '.'),
@@ -150,11 +151,10 @@ export async function readAnchorHistory(
         served = f;
       },
     });
-    const body: ReadFreshness =
-      response.ledgerFreshness?.state === 'updating'
-        ? { ...CURRENT, state: 'updating' }
-        : CURRENT;
-    const freshness = mergeFreshness(mergeFreshness(fold, served), body);
+    const freshness = mergeFreshness(
+      mergeFreshness(fold, served),
+      bodyFreshness(response),
+    );
     return {
       content: [{ type: 'text', text: formatAnchorHistory(response, freshness) }],
     };

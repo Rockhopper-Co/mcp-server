@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyIsUpdating } from '../../ledger-freshness.js';
+import { bodyFreshness } from '../../ledger-freshness.js';
 import { DocumentChangesResponseSchema } from '../../zod-schemas.js';
 import { serveLedger, servedCell } from './ledger-mock.js';
 import { askServer, mockedClient } from './real-server.js';
@@ -154,7 +154,71 @@ describe('the other surfaces that report the same list', () => {
   });
 });
 
-describe('bodyIsUpdating', () => {
+/**
+ * ENG-5522 — a workbook with a sheet too large to compare. The backend keeps the
+ * state as it would be without the refusal, and no retry completes the list.
+ */
+const REFUSED = { ...UPDATING, refusal: { code: 'sheet_too_large', sheetName: 'Data' } };
+const TOO_LARGE = 'TOO LARGE TO COMPARE — incomplete: the sheet "Data" is too large';
+
+describe('a workbook with a sheet too large to compare (ENG-5522)', () => {
+  /** Names the sheet, and nothing tells the person to wait. */
+  const expectRefusal = (text: unknown) => {
+    expect(text).toContain(TOO_LARGE);
+    expect(text).not.toContain('UPDATING');
+    expect(text).not.toMatch(/Retry in|still recording/);
+  };
+
+  it.each<[Served, Record<string, unknown>]>([
+    ['summary', {}],
+    ['page', {}],
+    ['summary', { sheetName: 'Sheet1' }],
+    ['page', { sheetName: 'Sheet1' }],
+  ])('the tool lists the rows it has, told by the %s, args %o', async (on, args) => {
+    const text = await tool(workbook(['L17'], on, REFUSED), args);
+    expectRefusal(text);
+    expect(text.startsWith('TOO LARGE TO COMPARE')).toBe(true);
+    expect(text).toContain('**Sheet1!L17**');
+  });
+
+  it('is incomplete beside a state of current too', async () => {
+    const refused = { ...CURRENT, refusal: REFUSED.refusal };
+    for (const on of ['summary', 'page'] as const) {
+      expectRefusal(await tool(workbook(['L17'], on, refused)));
+    }
+    const body = await resource(workbook([], 'summary', refused));
+    expectRefusal(body.updatingNote);
+  });
+
+  it('never says the workbook has no changes', async () => {
+    const text = await tool(workbook([], 'summary', REFUSED));
+    expectRefusal(text);
+    expect(text).not.toContain('No unattributed changes');
+  });
+
+  it('the resource and both prompts say it too', async () => {
+    const body = await resource(workbook([], 'summary', REFUSED));
+    expectRefusal(body.updatingNote);
+    expect(body.ledgerFreshness).toEqual({ state: 'updating', refusal: REFUSED.refusal });
+    expectRefusal(await prompt(workbook([], 'summary', REFUSED), 'summarize-file-changes'));
+    const overview = await prompt(workbook(['L17'], 'page', REFUSED), 'file-overview');
+    expect(overview).toContain(
+      '## Unattributed Changes: 1 so far. The sheet "Data" is too large to compare',
+    );
+    expect(overview).not.toContain('still recording');
+  });
+
+  it.each([
+    ['a code this build does not know', { code: 'sheet_locked', sheetName: 'Data' }],
+    ['no sheet name', { code: 'sheet_too_large' }],
+  ])('control: %s is a plain updating list', async (_, refusal) => {
+    const text = await tool(workbook(['L17'], 'summary', { ...UPDATING, refusal }));
+    expect(text.startsWith(OPENING)).toBe(true);
+    expect(text).not.toContain('TOO LARGE');
+  });
+});
+
+describe('bodyFreshness', () => {
   it.each([
     ['absent', {}, false],
     ['null', { ledgerFreshness: null }, false],
@@ -163,6 +227,6 @@ describe('bodyIsUpdating', () => {
     ['a state this build does not know', { ledgerFreshness: { state: 'paused' } }, true],
     ['an unreadable value', { ledgerFreshness: 'current' }, true],
   ])('%s', (_, body, updating) => {
-    expect(bodyIsUpdating(body)).toBe(updating);
+    expect(bodyFreshness(body).state).toBe(updating ? 'updating' : 'current');
   });
 });

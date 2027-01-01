@@ -127,7 +127,14 @@ While Rockhopper is still recording changes to a file, `get_cell_history` and
 `UPDATING — incomplete:`, naming a retry interval. The `rockhopper://files/{id}/changes`
 resource says it in `updatingNote`. The list is partial: more may appear. Never report it
 as the complete history, and never read an UPDATING answer with no rows as "no changes" —
-retry after the stated interval. An answer without that line is complete.
+retry after the stated interval. An answer with neither this line nor the next is complete.
+
+### `TOO LARGE TO COMPARE — incomplete:` — a partial history that waiting does not complete
+
+One sheet of the workbook is too large for Rockhopper to compare, so changes anywhere in the
+workbook may be missing. The same tools, the resource's `updatingNote` and the change prompts
+name the sheet. Tell the user which sheet it is. Do not retry, do not ask them to wait, and
+never report the list as complete or a list with no rows as "no changes".
 
 ### `CHANGE_HISTORY_NOT_READY` — never report it as "no changes"
 
