@@ -122,11 +122,12 @@ is clean — none of that is known on any of these answers.
 
 ### `UPDATING — incomplete:` — a partial history, never the whole one
 
-While Rockhopper is still recording changes to a file, `get_cell_history` serves the
-changes recorded so far and OPENS its answer with `UPDATING — incomplete:`, naming a
-retry interval. The list is partial: more may appear. Never report it as the complete
-history, and never read an UPDATING answer with no rows as "no changes" — retry after the
-stated interval. An answer without that line is complete.
+While Rockhopper is still recording changes to a file, `get_cell_history` and
+`get_unattributed_changes` serve the changes recorded so far and OPEN their answer with
+`UPDATING — incomplete:`, naming a retry interval. The `rockhopper://files/{id}/changes`
+resource says it in `updatingNote`. The list is partial: more may appear. Never report it
+as the complete history, and never read an UPDATING answer with no rows as "no changes" —
+retry after the stated interval. An answer without that line is complete.
 
 ### `CHANGE_HISTORY_NOT_READY` — never report it as "no changes"
 

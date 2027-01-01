@@ -27,6 +27,7 @@
 
 import { aiAttributionFromBody, aiAttributionSuffix } from './ai-attribution.js';
 import { accountClause, accountNoteSuffix } from './change-account-words.js';
+import { openWithFreshness } from './ledger-freshness.js';
 import {
   aiLinksClause,
   aiLinksUnavailableSuffix,
@@ -194,7 +195,9 @@ export function formatDocumentChanges(
     // An honest zero: the window WAS served, and it was empty. The window is
     // named so the caller can see what the answer covers — which a reader that
     // could not see the rows at all was never able to say.
-    return `${scope}\nNo changes recorded in this window.${note}`;
+    // While the ledger is behind the file the zero is not that claim.
+    const none = `${scope}\nNo changes recorded in this window.`;
+    return openWithFreshness(response, 0, none, true) + note;
   }
   const lines = [
     `${response.rows.length} change(s). ${scope}`,
@@ -211,5 +214,5 @@ export function formatDocumentChanges(
         'see all of them.',
     );
   }
-  return lines.join('\n') + note;
+  return openWithFreshness(response, response.rows.length, lines.join('\n'), false) + note;
 }
