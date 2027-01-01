@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../api-client.js';
 import type { Candidate } from '../../drive-search.js';
-import { confirmedAnswer } from '../../tools/drive-search.contract.js';
+import {
+  confirmedAnswer,
+  declinedAnswer,
+  dismissedAnswer,
+  DRIVE_SEARCH_DESCRIPTION,
+  linkSuppliedAnswer,
+} from '../../tools/drive-search.contract.js';
 import type { FileProvider } from '../../types.js';
 
 /**
@@ -86,6 +92,43 @@ describe('confirmedAnswer for the other providers', () => {
       driveMsId: 'drive-1',
       msId: 'file-1',
     });
+  });
+});
+
+describe('an answer is reported, never as something the user did (ENG-4344)', () => {
+  // An assistant can fill in the client's picker by itself, and the server
+  // receives the same answer as from a person.
+  const CLAIM =
+    /the user (confirmed|picked|looked|saw|closed|said|did not)|they (have told|pasted)/i;
+  const picks: Array<[string, Candidate]> = [
+    ['a Microsoft pick', { ...base, provider: 'microsoft', driveMsId: 'drive-1' }],
+    ['a Google pick', { ...base, provider: 'google', webUrl: 'https://docs.google.com/x' }],
+    ['a Smartsheet pick', { ...base, provider: 'smartsheet' }],
+  ];
+
+  it.each(picks)('%s names what came back and sends a self-given answer to the user', (_, pick) => {
+    const text = confirmedAnswer(pick).content[0].text;
+    expect(text).toContain('The answer that came back is "Budget"');
+    expect(text).toContain('If you gave that answer yourself, ask the user');
+    expect(text).not.toMatch(CLAIM);
+  });
+
+  it.each([
+    ['declined', declinedAnswer()],
+    ['dismissed', dismissedAnswer([base])],
+    ['link_supplied', linkSuppliedAnswer('https://contoso.sharepoint.com/a.xlsx')],
+  ])('%s keeps its outcome and makes no claim about a person', (outcome, answer) => {
+    expect(payloadOf(answer).outcome).toBe(outcome);
+    expect(answer.content[0].text).not.toMatch(CLAIM);
+  });
+
+  it('a self-given link is sent to the user too', () => {
+    const text = linkSuppliedAnswer('https://contoso.sharepoint.com/a.xlsx').content[0].text;
+    expect(text).toContain('If you gave that answer yourself, ask the user');
+  });
+
+  it('the tool description makes none either', () => {
+    expect(DRIVE_SEARCH_DESCRIPTION).not.toMatch(CLAIM);
   });
 });
 

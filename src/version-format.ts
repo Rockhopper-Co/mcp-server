@@ -28,15 +28,31 @@ export interface VersionNumberParts {
  *
  * An ordinary version renders `v2.3.1`. A discard snapshot renders
  * `discard of v2.0.0` — what it is, naming the version it snapshotted, with no
- * invented positive number and nothing hidden.
+ * invented positive number and nothing hidden. A discard of a 0.x version has
+ * its sign on a later part, because a negated zero is still zero.
  */
 export function formatVersion(v: VersionNumberParts): string {
-  if (v.majorVersion < 0) {
+  const parts = [v.majorVersion, v.minorVersion, v.patchVersion];
+  if (parts.some((part) => part < 0)) {
     // Every component is negated at the write site, so recover each one.
-    const major = Math.abs(v.majorVersion);
-    const minor = Math.abs(v.minorVersion);
-    const patch = Math.abs(v.patchVersion);
-    return `discard of v${major}.${minor}.${patch}`;
+    return `discard of v${parts.map((part) => Math.abs(part)).join('.')}`;
   }
   return `v${v.majorVersion}.${v.minorVersion}.${v.patchVersion}`;
+}
+
+const VERSION_ID = /^v(-?\d+)\.(-?\d+)\.(-?\d+)$/;
+
+/**
+ * The same words for a version that arrives as text: a cell history entry's
+ * `versionId` is `v2.3.1`, or `v-2.0.0` for a discard. Anything else
+ * (`uncommitted`, an older backend's id) is returned as it came.
+ */
+export function formatVersionId(versionId: string): string {
+  const parts = VERSION_ID.exec(versionId);
+  if (parts === null) return versionId;
+  return formatVersion({
+    majorVersion: Number(parts[1]),
+    minorVersion: Number(parts[2]),
+    patchVersion: Number(parts[3]),
+  });
 }

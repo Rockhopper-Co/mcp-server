@@ -22,6 +22,15 @@ export interface AccountLinkSummary {
   note?: string;
 }
 
+/**
+ * Printed beside every connect link (ENG-11439). The link can open in any
+ * browser, and the web app finishes a connect only for the signed-in person
+ * who started it (ENG-9627). Worded to read right to a person and to a model.
+ */
+export const SAME_ACCOUNT_TEXT =
+  'Open it in a browser signed in to the same Rockhopper account. ' +
+  'Rockhopper refuses the connection for any other account.';
+
 export interface AccountLinkProvider {
   /** Tool-name stem: `connect_<key>`, `<key>_link_status`. */
   key: 'microsoft' | 'google' | 'smartsheet';

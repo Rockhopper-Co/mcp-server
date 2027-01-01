@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, RockhopperApiError } from '../../api-client.js';
 import { registerTools } from '../../tools/index.js';
+import { serveLedger } from './ledger-mock.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 const call = (api: ReturnType<typeof createMockApiClient>) => {
@@ -69,6 +70,8 @@ describe('get_cell_history — an unavailable source is not an empty history', (
   it('still renders a REAL empty history as an empty history', async () => {
     const api = createMockApiClient();
     api.getCellHistory.mockResolvedValue([]);
+    // ENG-9273: the change list holds nothing for the cell either.
+    serveLedger(api, []);
 
     const result = await getHandler(api)(args);
 

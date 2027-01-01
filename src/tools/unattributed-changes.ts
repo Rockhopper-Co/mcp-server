@@ -16,6 +16,7 @@ import {
   rowAccount,
 } from '../change-row-vocabulary.js';
 import { fileChangesUnavailableText, readFileChanges } from '../file-changes.js';
+import { openWithFreshness } from '../ledger-freshness.js';
 import { CHANGE_ROWS_PER_ANSWER } from '../ledger-sheet-page.js';
 import {
   isPlanExcludesFeature,
@@ -60,6 +61,13 @@ export function registerUnattributedChangesTool(
         'Answers CHANGE_HISTORY_NOT_READY (isError) while Rockhopper is still ' +
         "computing this file's changes. That is NOT \"no changes\" — retry " +
         'after the stated interval instead of reporting an absence. ' +
+        'An answer that OPENS with "UPDATING — incomplete:" lists only what ' +
+        'is recorded so far: never report it as every change, and never read ' +
+        'one with no rows as "no changes". ' +
+        // ENG-5522 — the one partial list that no retry completes.
+        'The same holds for one that OPENS with "TOO LARGE TO COMPARE — ' +
+        'incomplete:", and retrying will not complete it: tell the user which ' +
+        'sheet is too large. ' +
         // ENG-5397 — the refusal this tool used to answer as an empty list.
         'Answers DOCUMENT_CHANGES_UNAVAILABLE (isError) when a change list ' +
         'cannot be produced for this file at all. That is also NOT "no ' +
@@ -132,11 +140,14 @@ export function registerUnattributedChangesTool(
             aiLinksUnavailableSuffix(read.aiLinksAvailable) +
             aiAttributionSuffix(read.aiAttribution) +
             accountNoteSuffix(read.changes.map(rowAccount));
-          return {
-            content: [
-              { type: 'text', text: formatSheetPage(read.sheetName, read, cursor) + note },
-            ],
-          };
+          const count = read.changes.length;
+          const text = openWithFreshness(
+            read,
+            count,
+            formatSheetPage(read.sheetName, read, cursor),
+            count === 0 && !cursor,
+          );
+          return { content: [{ type: 'text', text: text + note }] };
         }
 
         // File-wide mode: paginated (`ledger-changes.ts!readLedgerPage`); we
@@ -158,10 +169,14 @@ export function registerUnattributedChangesTool(
               {
                 type: 'text',
                 text:
-                  (page.totalCount === 0
-                    ? 'No unattributed changes found for this file.'
-                    : `End of pages reached (${describeRemainingCount(page.totalCount, cursor)}).`) +
-                  note,
+                  openWithFreshness(
+                    page,
+                    0,
+                    page.totalCount === 0
+                      ? 'No unattributed changes found for this file.'
+                      : `End of pages reached (${describeRemainingCount(page.totalCount, cursor)}).`,
+                    page.totalCount === 0,
+                  ) + note,
               },
             ],
           };
@@ -209,7 +224,9 @@ export function registerUnattributedChangesTool(
             {
               type: 'text',
               text:
-                lines.join('\n') + note + accountNoteSuffix(displayed.map(rowAccount)),
+                openWithFreshness(page, displayed.length, lines.join('\n'), false) +
+                note +
+                accountNoteSuffix(displayed.map(rowAccount)),
             },
           ],
         };

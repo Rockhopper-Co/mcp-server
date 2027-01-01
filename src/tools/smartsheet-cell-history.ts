@@ -124,7 +124,7 @@ function formatSmartsheetBody(
     : [];
   if (updating) {
     return [
-      updatingLine(n, updating.retryAfterSeconds),
+      updatingLine(n, updating),
       '',
       `${subject} — ${n} change(s) so far, oldest first${n ? ':' : '.'}`,
       ...(n ? ['', rows] : []),

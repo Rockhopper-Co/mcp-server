@@ -5,6 +5,13 @@ import {
   type AiAttribution,
 } from './ai-attribution.js';
 import { sheetPageRows } from './ledger-changes.js';
+import {
+  CURRENT,
+  bodyFreshness,
+  freshnessWireField,
+  mergeFreshness,
+  type FreshnessWireField,
+} from './ledger-freshness.js';
 import { linksChecked, type LedgerChangeReader } from './ledger-wire.js';
 import type { UnattributedChange } from './types.js';
 
@@ -21,7 +28,7 @@ export const CHANGE_ROWS_PER_ANSWER = 200;
  * `totalCount` is the sheet's count as the change summary gives it (cells plus
  * row and column bands); `shownBefore` is how many rows earlier pages served.
  */
-export interface LedgerSheetPage {
+export interface LedgerSheetPage extends FreshnessWireField {
   changes: UnattributedChange[];
   nextCursor: string | null;
   totalCount: number;
@@ -111,6 +118,7 @@ export async function readLedgerSheetPage(
 ): Promise<LedgerSheetPage> {
   let aiLinksAvailable = true;
   let aiAttribution: AiAttribution = AI_ATTRIBUTION_SHOWN;
+  let freshness = CURRENT;
   let walk: SheetWalk;
   if (cursor) {
     walk = decode(cursor, sheetName);
@@ -118,6 +126,7 @@ export async function readLedgerSheetPage(
     const summary = await api.getCompareSummary(enrolledFileInternalId);
     aiLinksAvailable = linksChecked(summary);
     aiAttribution = aiAttributionFromBody(summary);
+    freshness = bodyFreshness(summary);
     const sheet = summary.sheets.find((s) => s.sheetName === sheetName);
     if (!sheet) {
       return {
@@ -127,6 +136,7 @@ export async function readLedgerSheetPage(
         shownBefore: 0,
         aiLinksAvailable,
         aiAttribution,
+        ...freshnessWireField(freshness),
       };
     }
     walk = {
@@ -153,6 +163,7 @@ export async function readLedgerSheetPage(
     );
     aiLinksAvailable &&= linksChecked(page);
     aiAttribution = mergeAiAttribution(aiAttribution, aiAttributionFromBody(page));
+    freshness = mergeFreshness(freshness, bodyFreshness(page));
     const pageRows = sheetPageRows(page);
     const taken = pageRows.slice(at.k, at.k + CHANGE_ROWS_PER_ANSWER - rows.length);
     rows.push(...taken);
@@ -169,5 +180,6 @@ export async function readLedgerSheetPage(
     shownBefore: walk.n,
     aiLinksAvailable,
     aiAttribution,
+    ...freshnessWireField(freshness),
   };
 }

@@ -4,6 +4,7 @@ import {
   PLAN_LOCKED_ROW_MARK,
   aiAttributionSuffix,
   isPlanLocked,
+  mergeAiAttribution,
   type AiAttribution,
 } from '../ai-attribution.js';
 import type { ApiClient } from '../api-client.js';
@@ -17,6 +18,8 @@ import {
 import {
   aiLinksClause,
   aiLinksUnavailableSuffix,
+  formatSpreadsheetChangeRows,
+  rowAccount,
 } from '../change-row-vocabulary.js';
 import {
   cellHistoryUnavailableToolResult,
@@ -29,6 +32,11 @@ import {
   updatingLine,
   type ReadFreshness,
 } from '../ledger-freshness.js';
+import {
+  NO_LIVE_CELL_CHANGE,
+  noHistoryText,
+  readLiveCellChange,
+} from '../live-cell-change.js';
 import { isNotReady, notReadyToolResult } from '../not-ready.js';
 import {
   billingRefusalCodeOf,
@@ -44,6 +52,7 @@ import {
   unknownSheetToolResult,
 } from '../sheet-catalogue.js';
 import type { CellHistoryEntry } from '../types.js';
+import { formatVersionId } from '../version-format.js';
 
 /**
  * The sheetName + cellAddress arm of `get_cell_history`, after the address
@@ -83,6 +92,18 @@ function lineInWords(h: CellHistoryEntry, formatted: string): string {
   const words = accountWords(entryAccount(h), h.accountBasis);
   const account = words === null ? '' : ` (${words})`;
   return line.slice(0, -older.length) + PART + cause + account + formatted.slice(lastPart);
+}
+
+/**
+ * A line with its version in the words `get_file_versions` uses. The backend
+ * opens the line with the entry's `versionId`, and a discard's is the negative
+ * marker `v-2.0.0`, which names no version. Only that opening is replaced.
+ */
+function withVersionWords(h: CellHistoryEntry, line: string): string {
+  const opening = `${h.versionId}:`;
+  return line.startsWith(opening)
+    ? `${formatVersionId(h.versionId)}:${line.slice(opening.length)}`
+    : line;
 }
 
 /**
@@ -130,11 +151,11 @@ export function cellHistoryLine(h: CellHistoryEntry): string {
   const ai = aiLinksClause(h.aiLinks);
   const withheld = isWithheldRow(h);
   if (h.formatted) {
-    const line = lineInWords(h, h.formatted);
+    const line = withVersionWords(h, lineInWords(h, h.formatted));
     return `- ${withheld ? withheldFormatted(h, line) : line}${ai}`;
   }
   return (
-    `- Version ${h.versionId}: **${JSON.stringify(h.value)}**` +
+    `- Version ${formatVersionId(h.versionId)}: **${JSON.stringify(h.value)}**` +
     (withheld && h.formula ? ` [${h.formula}]` : '') +
     accountClause(entryAccount(h), h.accountBasis) +
     (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : '') +
@@ -170,40 +191,53 @@ export async function readCellHistory(
         attribution = a;
       },
     });
-    const freshness = mergeFreshness(fold, served);
 
     // a caller who misspells the sheet the same way in both
     // arguments passed every address check and got "No history found", which
     // this tool's own description establishes as a positive claim about the
     // cell. Only the empty answer pays for the existence check: a row that
     // came back names the sheet it is on.
+    // For the same reason it then asks the change list about the cell: the
+    // list can hold a change, not yet in a saved version, that this read
+    // does not. Not while a fold is pending: the fold rewrites the list, and
+    // `get_unattributed_changes` refuses to read it then.
+    let live = NO_LIVE_CELL_CHANGE;
     if (history.length === 0) {
-      await assertSheetExistsForFile(api, fileMsId, sheetName);
+      const file = await assertSheetExistsForFile(api, fileMsId, sheetName);
+      if (fold.state === 'current') {
+        live = await readLiveCellChange(api, file.internalId, sheetName, cell);
+      }
     }
+    const freshness = mergeFreshness(mergeFreshness(fold, served), live.freshness);
 
-    const summary = history.map(cellHistoryLine).join('\n');
+    const count = history.length + live.rows.length;
+    const summary = live.rows.length
+      ? formatSpreadsheetChangeRows(live.rows)
+      : history.map(cellHistoryLine).join('\n');
 
     // Render the normalized cell, so the qualified and bare forms of one
     // address answer identically rather than merely equivalently.
-    const listed = `Cell ${cell} on "${sheetName}" — ${history.length} change(s)`;
+    const listed =
+      `Cell ${cell} on "${sheetName}" — ${count} change(s)` +
+      (live.rows.length ? ', not in a saved version yet' : '');
     // never "No history found" while updating: that sentence is a
     // positive claim about the cell, and an updating zero is not one.
     const text =
       freshness.state === 'updating'
-        ? `${updatingLine(history.length, freshness.retryAfterSeconds)}\n\n` +
-          (history.length ? `${listed}:\n\n${summary}` : `${listed} so far.`)
-        : history.length
+        ? `${updatingLine(count, freshness)}\n\n` +
+          (count ? `${listed}:\n\n${summary}` : `${listed} so far.`)
+        : count
           ? `${listed}:\n\n${summary}`
-          : `No history found for ${cell} on "${sheetName}".`;
+          : noHistoryText(cell, sheetName, live);
     return {
       content: [
         {
           type: 'text',
           text:
             text +
-            aiLinksUnavailableSuffix(linksChecked) +
-            aiAttributionSuffix(attribution) +
-            accountNoteSuffix(history.map(entryAccount)),
+            aiLinksUnavailableSuffix(linksChecked && live.aiLinksAvailable) +
+            aiAttributionSuffix(mergeAiAttribution(attribution, live.aiAttribution)) +
+            accountNoteSuffix([...history.map(entryAccount), ...live.rows.map(rowAccount)]),
         },
       ],
     };

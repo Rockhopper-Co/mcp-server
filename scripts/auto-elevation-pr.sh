@@ -20,17 +20,13 @@
 # elevation pull request is the release sitting in its normal state, not a task
 # anybody is late on.
 #
-# IT DOES NOW CLOSE AND REOPEN ONE PAIR, and only one — `dev` -> `staging`,
-# ENG-3502, David 2026-08-27.  Section 2a carries the ruling, what it rejected
-# and why.  What comes back is the same pull request number, the same branches
-# and the same draft state; the close is how an `opened`-class event is emitted,
-# never a disposition on the release.
+# Nor does it close one.  ENG-3502 (2026-08-27) closed and reopened the
+# `dev` -> `staging` elevation to start its checks; ENG-10447 removed that, see
+# section 2.
 #
-# That paragraph used to say "never closes an elevation" too, and ENG-3437 made
-# the second half false on 2026-08-26: the `staging` -> `main` elevation is now
-# CREATED as a draft (see section 4).  Marking it READY is the human QA signal
-# that starts the test suites, and that move stays a human's — which is the
-# whole point of opening it drafted.
+# The `staging` -> `main` elevation is CREATED as a draft (see section 4).
+# Marking it READY is the human QA signal that starts the test suites, and that
+# move stays a human's.
 #
 #     ELEVATION_HEAD=dev ELEVATION_BASE=staging bash scripts/auto-elevation-pr.sh
 #
@@ -48,12 +44,6 @@
 #                         the body                              (default false)
 #   ELEVATION_MAX_SUBJECTS  how many commit subjects to list    (default 60)
 #   ELEVATION_REMOTE      remote to read the branches from      (default origin)
-#   ELEVATION_PUSHED_REF  the branch whose push triggered this
-#                         run, empty for cron and dispatch.
-#                         Section 2a refreshes the standing
-#                         elevation only when this equals
-#                         ELEVATION_HEAD — i.e. only when new
-#                         content actually landed on it        (default empty)
 #
 set -euo pipefail
 
@@ -63,7 +53,6 @@ reviewer="${ELEVATION_REVIEWER:-}"
 checks_run="${ELEVATION_CHECKS_RUN:-false}"
 max_subjects="${ELEVATION_MAX_SUBJECTS:-60}"
 remote="${ELEVATION_REMOTE:-origin}"
-pushed_ref="${ELEVATION_PUSHED_REF:-}"
 
 die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 
@@ -123,99 +112,11 @@ for the same promotion is worse than a late one."
 fi
 
 if [ -n "$existing" ]; then
-  # --- 2a. refresh the standing `dev` -> `staging` elevation -----------------
-  # ENG-3502.  David, 2026-08-27: "option A plus the full suite."
-  #
-  # THE DEFECT.  A pull request tracks its head BRANCH, so every merge into
-  # `dev` after the elevation opened arrives as a `synchronize` — and the three
-  # gate workflows (`ci.yml`, `coverage.yml`, `postman-drift.yml`) used to carry
-  # `github.event.action != 'synchronize' || !contains(fromJSON('["dev",
-  # "staging"]'), github.head_ref)`, which is ENG-3437 refusing to re-run the
-  # suite on a standing elevation.  Correct in isolation, and combined with an
-  # auto-opened, never-closed elevation it means gate 3 can only ever fire
-  # against whatever `dev` held at open time.  Measured on frontend #1658: 29
-  # commits reached `staging` with every substantive check SKIPPED.
-  #
-  # THE 2026-08-27 FIX, deliberately not in the workflows.  A close followed by
-  # a reopen emits `reopened`, which is in all three `types:` lists and is not a
-  # `synchronize` — so the gate fires against the branch's real tip with the
-  # ENG-3437 leg untouched.
-  #
-  # ⚠️ ENG-5367 (2026-09-16) FIXED IT IN THE WORKFLOWS AFTER ALL, so the
-  # paragraphs above are history and this refresh is no longer what makes the
-  # gate fire.  The leg now reads `github.event.action != 'synchronize' ||
-  # github.base_ref != 'dev'`: the suppression keys on the `dev` BASE, which is
-  # the feature and epic-drift case it was always written for.  An elevation's
-  # head_ref IS literally `dev`, so the old head-branch test suppressed every
-  # gated job on exactly the pull requests gate 3 exists to gate.  A `dev` ->
-  # `staging` synchronize now runs the suite by itself.
-  #
-  # The close/reopen is RETAINED, not deleted: it is harmless (a `reopened` the
-  # gates already run) and retiring it is a behaviour change nobody has asked
-  # for.  Whether it should go is open.
-  #
-  # WHAT DAVID REJECTED in ENG-3502, and what overturned it: option B was
-  # exempting `dev` -> `staging` from the synchronize leg (edits the leg, and
-  # re-runs on every intermediate merge).  ENG-5367 SUPERSEDES that rejection —
-  # the leg was suppressing the one gate that protects manual QA time, and the
-  # re-run cost is what David accepted to get it back.  Recorded so the
-  # rejection is not cited back at the ruling that overturned it.  Still
-  # rejected: debouncing on a timer (C — machinery, and no human waits on a
-  # schedule), and accepting the hole with a note in the header (D — makes
-  # manual QA the detector, which is what ENG-3139 set out to stop).
-  #
-  # FOUR CONDITIONS, each load-bearing:
-  #   - the PAIR is `dev` -> `staging`.  `staging` -> `main` opens as a draft
-  #     (ENG-3437) and its gate fires when a human marks it ready; reopening it
-  #     would start nothing while it is a draft, and would re-run the whole
-  #     suite if it were ready — the 58% of Actions minutes ENG-3437 reclaimed.
-  #   - the head branch is what was just PUSHED.  That is the only signal here
-  #     that new content exists.  On cron and `workflow_dispatch` the standing
-  #     elevation is left alone, so the daily backstop cannot churn it.
-  #   - an App token is in hand.  A close/reopen performed with `GITHUB_TOKEN`
-  #     starts no workflows at all, so it would be pure notification noise
-  #     dressed as a gate — exactly the empty-check-list confusion this script
-  #     already warns about in the body.
-  #   - a pull request is already open.  With none open the create path below
-  #     emits `opened` on its own and this whole branch is unnecessary.
-  #
-  # WHAT IT DOES NOT FIX: a push whose refresh run is cancelled or fails leaves
-  # that commit ungated until the next push into `dev`.  The gate is only ever
-  # as current as the last successful refresh.
-  if [ "$head_ref" = "dev" ] && [ "$base_ref" = "staging" ] \
-     && [ "$checks_run" = "true" ] && [ "$pushed_ref" = "$head_ref" ]; then
-    refresh_err="$(mktemp)"
-    echo "#$existing tracks \`$head_ref\` -> \`$base_ref\` and \`$head_ref\` just \
-moved. Closing and reopening it so the gate fires on what it now carries \
-(ENG-3502)."
-
-    # CLOSE FIRST, AND GO RED IF IT REFUSES.  A failed close leaves the
-    # elevation open and untouched, which is the safe half of this operation —
-    # the gate stays stale, nothing is lost, and the next push tries again.
-    if ! gh pr close "$existing" 2>"$refresh_err"; then
-      cat "$refresh_err" >&2
-      die "could not close #$existing to refresh it (reason above). It is still \
-OPEN and still tracks \`$head_ref\` -> \`$base_ref\`; only its checks are stale, \
-and they were already stale before this run. Nothing was lost."
-    fi
-
-    # THE DANGEROUS HALF.  Between these two calls the promotion is tracked by
-    # nothing.  A reopen that fails must be the loudest thing this script can
-    # say, because a silently-closed elevation looks exactly like a promotion
-    # nobody has started — and the cron will not fix it: `gh pr list --state
-    # open` will report none, so the next run OPENS A SECOND pull request for a
-    # promotion that already has one sitting closed.
-    if ! gh pr reopen "$existing" 2>"$refresh_err"; then
-      cat "$refresh_err" >&2
-      die "#$existing IS NOW CLOSED and could not be reopened (reason above). \
-Nothing is tracking \`$head_ref\` -> \`$base_ref\` until somebody reopens it by \
-hand. Do that rather than opening a new one, so the discussion and the review \
-history survive."
-    fi
-    echo "reopened #$existing — the gate runs against \`$head_ref\`'s current tip."
-    exit 0
-  fi
-
+  # ENG-10447 — NEVER CLOSE AND REOPEN IT.  Every gate runs on the elevation's
+  # own `synchronize` (ENG-5367), so the push that moved the head has already
+  # started the suite.  This script used to close and reopen a `dev` ->
+  # `staging` elevation as well (ENG-3502), and that second event cancelled the
+  # run already going on the same commit and started it again.
   echo "#$existing is already open for \`$head_ref\` -> \`$base_ref\`, and it \
 tracks the branch — nothing to do."
   exit 0

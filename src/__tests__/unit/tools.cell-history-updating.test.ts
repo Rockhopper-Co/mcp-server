@@ -13,6 +13,7 @@ import { ApiClient } from '../../api-client.js';
 import { freshnessFromHeaders } from '../../ledger-freshness.js';
 import { DEFAULT_RETRY_AFTER_SECONDS } from '../../not-ready.js';
 import { registerTools } from '../../tools/index.js';
+import { serveLedger } from './ledger-mock.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 const UPDATING = JSON.stringify({
@@ -60,6 +61,12 @@ function wired(wire: Wire) {
 
 const cellArgs = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
 
+/** What {@link wired} returns, with the tool's answer typed. */
+interface Wired {
+  handler: (args: typeof cellArgs) => Promise<{ content: Array<{ text: string }> }>;
+  api: ReturnType<typeof createMockApiClient>;
+}
+
 const text = (r: { content: Array<{ text: string }> }) => r.content[0].text;
 
 describe('get_cell_history — an updating history says so (ENG-7243)', () => {
@@ -83,8 +90,31 @@ describe('get_cell_history — an updating history says so (ENG-7243)', () => {
     expect(out.startsWith('UPDATING — incomplete:')).toBe(true);
   });
 
+  // ENG-5522 — a wait does not complete this list, pending fold or not.
+  it.each([
+    ['rows', ROWS, false],
+    ['no rows', [], false],
+    ['rows, with a fold pending too', ROWS, true],
+  ])('names the sheet that is too large to compare: %s', async (_, body, foldPending) => {
+    const refused = {
+      ...(JSON.parse(UPDATING) as object),
+      refusal: { code: 'sheet_too_large', sheetName: 'Data' },
+    };
+    const { handler, api }: Wired = wired({
+      body,
+      headers: { 'X-Ledger-Freshness': JSON.stringify(refused), 'Retry-After': '30' },
+    });
+    api.getFoldStatus.mockResolvedValue({ foldPending, foldTargetVersionId: 9 });
+    serveLedger(api, []);
+    const out = text(await handler(cellArgs));
+    expect(out.startsWith('TOO LARGE TO COMPARE — incomplete: the sheet "Data"')).toBe(true);
+    expect(out).not.toMatch(/Retry in|still recording|No history found/);
+    expect(out.includes('Version 101')).toBe(body.length > 0);
+  });
+
   it('positive control: an empty list WITHOUT the header is still a real zero', async () => {
-    const { handler } = wired({ body: [] });
+    const { handler, api } = wired({ body: [] });
+    serveLedger(api, []);
     const out = text(await handler(cellArgs));
     expect(out).toBe('No history found for A1 on "Sheet1".');
   });

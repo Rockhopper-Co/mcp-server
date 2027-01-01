@@ -12,15 +12,11 @@
 import type { ElicitRequestFormParams } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
-  MICROSOFT_LINK,
-  statusToolName,
-  type AccountLinkProvider,
-} from '../account-link-providers.js';
-import {
   DRIVE_SEARCH_SESSION_BUDGET,
   type Candidate,
   type DriveSearchOutcome,
 } from '../drive-search.js';
+import { ASK_IF_YOURS, pickedWords } from './drive-search-answer-words.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 export const DRIVE_SEARCH_INPUT_SCHEMA = z.object({
@@ -107,10 +103,10 @@ export const DRIVE_SEARCH_DESCRIPTION =
   'identifiers to hand to `enroll_file`. Never enroll a file the user has not ' +
   'named, and never claim a file is already in Rockhopper because one search ' +
   'result looked similar. ' +
-  'Read the outcome rather than assuming: `declined` means the user saw the ' +
-  'candidates and rejected them, `dismissed` means the prompt closed with no ' +
-  'answer at all — put the list to them yourself and do not search again — ' +
-  'and `link_supplied` means they pasted the file address, which goes to ' +
+  'Read the outcome rather than assuming: `declined` means the answer was ' +
+  'none of the candidates, `dismissed` means the prompt closed with no ' +
+  'answer at all — put the list to the user yourself and do not search again — ' +
+  'and `link_supplied` means the answer was the file address, which goes to ' +
   '`enroll_file` as `url` on its own. ' +
   'Searching is capped per session, so search deliberately rather than ' +
   'browsing. Each provider needs its own connected account — if the one you ' +
@@ -307,11 +303,10 @@ export function confirmationForm(
 export const DECLINE_CHOICE = 'none';
 
 /**
- * The answer once a specific candidate has been confirmed by a human.
- *
- * It hands over identifiers and stops. Enrolling here would mean a second copy
- * of `enroll_file`'s logic — the share_with question, the hidden-file restore
- * — living in a read tool, and two copies of a rule is how the two answers
+ * The answer once the question came back with one candidate. It hands over
+ * identifiers and stops. Enrolling here would mean a second copy of
+ * `enroll_file`'s logic — the share_with question, the hidden-file restore —
+ * living in a read tool, and two copies of a rule is how the two answers
  * start to differ.
  */
 export function confirmedAnswer(candidate: Candidate) {
@@ -323,7 +318,7 @@ export function confirmedAnswer(candidate: Candidate) {
     return toolResult({
       outcome: 'confirmed',
       text:
-        `The user confirmed "${candidate.name}" (${candidateNote(candidate)}). ` +
+        pickedWords(candidate.name, candidateNote(candidate)) +
         'Now call `enroll_file` with `provider` "smartsheet" and the `msId` ' +
         'below (the sheet id). `enroll_file` will ask who may see the file — ' +
         'put that question to the user too, and never answer it yourself.',
@@ -354,7 +349,7 @@ export function confirmedAnswer(candidate: Candidate) {
     return toolResult({
       outcome: 'confirmed',
       text:
-        `The user confirmed "${candidate.name}" (${candidateNote(candidate)}). ` +
+        pickedWords(candidate.name, candidateNote(candidate)) +
         'Now call `enroll_file` with the `url` below. `enroll_file` will ask ' +
         'who may see the file — put that question to the user too, and never ' +
         'answer it yourself.',
@@ -378,7 +373,7 @@ export function confirmedAnswer(candidate: Candidate) {
   return toolResult({
     outcome: 'confirmed',
     text:
-      `The user confirmed "${candidate.name}" (${candidateNote(candidate)}). ` +
+      pickedWords(candidate.name, candidateNote(candidate)) +
       'Now call `enroll_file` with the `driveMsId` and `msId` below. ' +
       '`enroll_file` will ask who may see the file — put that question to the ' +
       'user too, and never answer it yourself.',
@@ -391,13 +386,13 @@ export function confirmedAnswer(candidate: Candidate) {
   });
 }
 
-/** The answer when the user was asked and said none of these. */
+/** The answer when the question came back as none of these. */
 export function declinedAnswer() {
   return toolResult({
     outcome: 'declined',
     text:
-      'The user looked at the candidates and said none of them is the file, ' +
-      'so nothing was added. Ask them to describe the workbook differently ' +
+      'The answer that came back is that none of the candidates is the file, ' +
+      'so nothing was added. Ask the user to describe the workbook differently ' +
       'and search again, or to paste its SharePoint or OneDrive link for ' +
       '`enroll_file`.',
   });
@@ -421,9 +416,9 @@ export function dismissedAnswer(candidates?: readonly Candidate[]) {
   return toolResult({
     outcome: 'dismissed',
     text:
-      'The user closed the file picker without answering it, so nothing was ' +
-      'added and they have told us nothing about which file they meant. Do ' +
-      'NOT treat this as a rejection and do not search again yet.' +
+      'The file picker closed without an answer, so nothing was added and ' +
+      'nothing is known about which file the user meant. Do NOT treat this ' +
+      'as a rejection and do not search again yet.' +
       list +
       'List these candidates in the conversation, ask which one they meant, ' +
       'and say they can paste the workbook\'s OneDrive or SharePoint link ' +
@@ -432,22 +427,22 @@ export function dismissedAnswer(candidates?: readonly Candidate[]) {
 }
 
 /**
- * The answer when the user pasted a link rather than picking a row (ENG-2784).
+ * The answer when a link came back rather than a row (ENG-2784).
  *
- * The URL is the user's own typing, from a field only they can fill — it is
- * not a model-chosen argument, and it is handed straight to `enroll_file`,
- * which is the tool that resolves and validates it. Nothing here tries to
- * parse it: `enroll_file`'s own description calls a pasted address "the only
- * input that names one specific file with no guessing", and re-deriving that
- * judgement in a second place is how two answers start to differ.
+ * The URL comes from the form's link field, which an assistant can fill in as
+ * it can a pick. `enroll_file` resolves and validates it; nothing here parses
+ * it: that tool's own description calls a pasted address "the only input that
+ * names one specific file with no guessing", and re-deriving that judgement in
+ * a second place is how two answers start to differ.
  */
 export function linkSuppliedAnswer(url: string) {
   return toolResult({
     outcome: 'link_supplied',
     text:
-      'The user did not pick from the list. They pasted the workbook\'s own ' +
-      'address instead, which names the file exactly. Call `enroll_file` with ' +
-      'the `url` below and nothing else — no `driveMsId`, no `msId`. ' +
+      'The answer that came back is the workbook\'s own address, not a pick ' +
+      'from the list, and it names the file exactly. ' +
+      ASK_IF_YOURS +
+      'Call `enroll_file` with the `url` below and nothing else — no `driveMsId`, no `msId`. ' +
       '`enroll_file` will ask who may see the file; put that question to the ' +
       'user too, and never answer it yourself.',
     detail: { url },
@@ -526,26 +521,3 @@ export const RECENT_EMPTY_TEXT =
   'file name and call again with that name and scope="search", try their ' +
   'other storage by setting `provider`, or ask them to paste the file\'s ' +
   'link and call `enroll_file` with it.';
-
-/**
- * Told to the model when the user has no delegated grant for `link`'s
- * provider (Microsoft unless named — ENG-6414 added Google). The Microsoft
- * wording is unchanged.
- */
-export function connectPrompt(
-  authorizeUrl: string,
-  expiresAt: string,
-  link: AccountLinkProvider = MICROSOFT_LINK,
-): string {
-  return (
-    `Rockhopper cannot look at this user's ${link.label} files until they ` +
-    `connect their ${link.label} account. Give them this link to open ` +
-    `themselves — it expires at ${expiresAt}:\n\n${authorizeUrl}\n\n` +
-    (link.readOnlyConsent
-      ? 'Rockhopper asks only to READ their files. '
-      : '') +
-    `Once they have approved, call \`${statusToolName(link)}\` to confirm, ` +
-    'then search again. Do not compose a sign-in link yourself; this one is ' +
-    'the only valid one.'
-  );
-}
