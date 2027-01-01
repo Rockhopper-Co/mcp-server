@@ -28,6 +28,10 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **A workbook with a sheet too large to compare says so** (ENG-5522). Its change list and
+  cell history opened with `UPDATING — incomplete:` and a retry interval, though no retry
+  could complete them. They now open with `TOO LARGE TO COMPARE — incomplete:` and name
+  the sheet.
 - **`add_comment` states `openWorldHint: true`** (ENG-11638). A comment on a
   Smartsheet sheet is also sent to Smartsheet. A host may now ask before the call.
 - **The review resource prints a mention in a comment as a name** (ENG-11638). It

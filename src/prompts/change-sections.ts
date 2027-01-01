@@ -6,7 +6,7 @@ import {
   fileChangesUnavailableText,
   type FileChangesRead,
 } from '../file-changes.js';
-import { bodyIsUpdating, openWithFreshness } from '../ledger-freshness.js';
+import { bodyFreshness, openWithFreshness } from '../ledger-freshness.js';
 
 /**
  * ENG-6431 — the prompts' own formatting of the shared change read. Documents
@@ -50,11 +50,18 @@ export function changeSummarySection(read: FileChangesRead): string {
 }
 
 /** What a count says beside itself while the ledger is behind the file. */
-const countNote = (body: unknown): string =>
-  bodyIsUpdating(body)
-    ? ' so far. Rockhopper is still recording changes to this file: do not ' +
-      'report this as the full count, or a zero as no changes.'
-    : '';
+function countNote(body: unknown): string {
+  const { state, refusedSheet } = bodyFreshness(body);
+  if (state === 'current') return '';
+  const why =
+    refusedSheet === undefined
+      ? 'Rockhopper is still recording changes to this file'
+      : `The sheet "${refusedSheet}" is too large to compare, and waiting will not change that`;
+  return (
+    ` so far. ${why}: do not report this as the full count, or a zero as no ` +
+    'changes.'
+  );
+}
 
 /** The single-line change count of `file-overview`. */
 export function changeCountLine(read: FileChangesRead): string {

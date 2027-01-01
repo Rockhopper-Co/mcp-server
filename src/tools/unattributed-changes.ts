@@ -64,6 +64,10 @@ export function registerUnattributedChangesTool(
         'An answer that OPENS with "UPDATING — incomplete:" lists only what ' +
         'is recorded so far: never report it as every change, and never read ' +
         'one with no rows as "no changes". ' +
+        // ENG-5522 — the one partial list that no retry completes.
+        'The same holds for one that OPENS with "TOO LARGE TO COMPARE — ' +
+        'incomplete:", and retrying will not complete it: tell the user which ' +
+        'sheet is too large. ' +
         // ENG-5397 — the refusal this tool used to answer as an empty list.
         'Answers DOCUMENT_CHANGES_UNAVAILABLE (isError) when a change list ' +
         'cannot be produced for this file at all. That is also NOT "no ' +
