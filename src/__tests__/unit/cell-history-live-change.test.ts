@@ -3,7 +3,8 @@ import { registerTools } from '../../tools/index.js';
 import { RockhopperApiError } from '../../api-client.js';
 import { MAX_LIST_PAGES } from '../../live-cell-change.js';
 import { serveLedger, servedCell } from './ledger-mock.js';
-import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
+import { createRecordingServer } from './recording-server.js';
+import { createMockApiClient } from './test-helpers.js';
 
 /**
  * ENG-9273 — the change list showed a cell as changed and its cell history
@@ -20,13 +21,9 @@ const ROW = servedCell({
 });
 
 async function call(api: Api, name: string, args: Record<string, unknown>) {
-  const server = createMockMcpServer();
-  registerTools(server as never, api as never);
-  const found = server.registerTool.mock.calls.find((c) => c[0] === name);
-  return (await found?.[2]({ fileMsId: 'file-1', sheetName: SHEET, ...args })) as {
-    content: Array<{ text: string }>;
-    isError?: boolean;
-  };
+  const recorded = createRecordingServer();
+  registerTools(recorded.server as never, api as never);
+  return recorded.tool(name)({ fileMsId: 'file-1', sheetName: SHEET, ...args });
 }
 const history = (api: Api, cellAddress = 'L17') =>
   call(api, 'get_cell_history', { cellAddress });
