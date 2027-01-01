@@ -82,7 +82,10 @@
     "hono@4": "^4.12.34",
     "ip-address@10": "^10.3.1",
     "postcss@8": "^8.5.18",
-    "qs@6": "^6.15.2"
+    "qs@6": "^6.15.2",
+    "type-coverage-core": {
+      "minimatch": "^11.0.10"
+    }
   },
   "keywords": [
     "mcp",
