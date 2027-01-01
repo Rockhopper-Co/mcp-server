@@ -122,6 +122,11 @@ describe('an answer is reported, never as something the user did (ENG-4344)', ()
     expect(answer.content[0].text).not.toMatch(CLAIM);
   });
 
+  it('a self-given link is sent to the user too', () => {
+    const text = linkSuppliedAnswer('https://contoso.sharepoint.com/a.xlsx').content[0].text;
+    expect(text).toContain('If you gave that answer yourself, ask the user');
+  });
+
   it('the tool description makes none either', () => {
     expect(DRIVE_SEARCH_DESCRIPTION).not.toMatch(CLAIM);
   });

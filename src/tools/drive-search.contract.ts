@@ -21,7 +21,7 @@ import {
   type Candidate,
   type DriveSearchOutcome,
 } from '../drive-search.js';
-import { pickedWords } from './drive-search-answer-words.js';
+import { ASK_IF_YOURS, pickedWords } from './drive-search-answer-words.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 export const DRIVE_SEARCH_INPUT_SCHEMA = z.object({
@@ -432,22 +432,22 @@ export function dismissedAnswer(candidates?: readonly Candidate[]) {
 }
 
 /**
- * The answer when the user pasted a link rather than picking a row (ENG-2784).
+ * The answer when a link came back rather than a row (ENG-2784).
  *
- * The URL is the user's own typing, from a field only they can fill — it is
- * not a model-chosen argument, and it is handed straight to `enroll_file`,
- * which is the tool that resolves and validates it. Nothing here tries to
- * parse it: `enroll_file`'s own description calls a pasted address "the only
- * input that names one specific file with no guessing", and re-deriving that
- * judgement in a second place is how two answers start to differ.
+ * The URL comes from the form's link field, which an assistant can fill in as
+ * it can a pick. `enroll_file` resolves and validates it; nothing here parses
+ * it: that tool's own description calls a pasted address "the only input that
+ * names one specific file with no guessing", and re-deriving that judgement in
+ * a second place is how two answers start to differ.
  */
 export function linkSuppliedAnswer(url: string) {
   return toolResult({
     outcome: 'link_supplied',
     text:
       'The answer that came back is the workbook\'s own address, not a pick ' +
-      'from the list, and it names the file exactly. Call `enroll_file` with ' +
-      'the `url` below and nothing else — no `driveMsId`, no `msId`. ' +
+      'from the list, and it names the file exactly. ' +
+      ASK_IF_YOURS +
+      'Call `enroll_file` with the `url` below and nothing else — no `driveMsId`, no `msId`. ' +
       '`enroll_file` will ask who may see the file; put that question to the ' +
       'user too, and never answer it yourself.',
     detail: { url },

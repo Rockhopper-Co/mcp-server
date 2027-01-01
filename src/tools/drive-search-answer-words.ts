@@ -6,9 +6,9 @@
  * answer either way, so it reports the ANSWER and never says that the user
  * confirmed, read or refused anything.
  */
+export const ASK_IF_YOURS =
+  'If you gave that answer yourself, ask the user before you go on. ';
+
 export function pickedWords(name: string, note: string): string {
-  return (
-    `The answer that came back is "${name}" (${note}). If you gave that ` +
-    'answer yourself, ask the user before you go on. '
-  );
+  return `The answer that came back is "${name}" (${note}). ${ASK_IF_YOURS}`;
 }
