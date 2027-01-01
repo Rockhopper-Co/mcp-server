@@ -71,6 +71,8 @@ export const CellHistoryEntrySchema = z.object({
   value: z.unknown(),
   changedBy: z.string().nullable(),
   changedByName: z.string().nullable().optional(),
+  // Any string: a value this build does not know must not fail the read.
+  accountBasis: z.string().nullable().optional(),
   changedAt: z.string(),
   aiLinks: AiLinksSchema,
   // ENG-1638 (P3-2) remainder: the widened ledger-served projection. Optional —
@@ -117,6 +119,7 @@ export const DocumentChangeRowSchema = z
     editorPlatformId: z.string().nullable().default(null),
     // ENG-8332 — the editor's display name; absent on an older backend.
     editorName: z.string().nullable().optional(),
+    accountBasis: z.string().nullable().optional(),
     occurredAt: z.string().nullable().default(null),
     firstObservedAt: z.string(),
     fromValue: z.record(z.string(), z.unknown()).nullable().default(null),

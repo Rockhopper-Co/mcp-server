@@ -190,7 +190,7 @@ Two distinct concepts. Tools work with one or the other; do not mix.
 - **Committed history** — version snapshots created by `create_version`. Surfaced by `get_file_versions`, `get_cell_history`. Immutable.
 - **Uncommitted changes** — edits the user has made since the last `create_version`: cells in a workbook, paragraphs in a Word document or a Markdown or text file, shapes in a deck, fields in a JSON or XML file. Surfaced by `get_unattributed_changes`. Mutable; consumed by the next `create_version` or `discard_changes` call.
 
-Note: on files served from the change ledger (most Microsoft files), `get_cell_history` also includes live edits not yet captured by a committed version — those entries carry the literal versionId `uncommitted`. On files still served from the legacy store, only committed values appear; use `get_unattributed_changes` for pending edits there.
+Note: `get_cell_history` is served from the change ledger on every platform, and it includes live edits not yet captured by a committed version — those entries carry the literal versionId `uncommitted`. When the ledger cannot answer for a file, the tool answers `CELL_HISTORY_UNAVAILABLE` instead of an empty history (see §9).
 
 ## 8. Cross-cloud differences
 

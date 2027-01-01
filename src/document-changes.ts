@@ -26,6 +26,7 @@
  */
 
 import { aiAttributionFromBody, aiAttributionSuffix } from './ai-attribution.js';
+import { accountClause, accountNoteSuffix } from './change-account-words.js';
 import {
   aiLinksClause,
   aiLinksUnavailableSuffix,
@@ -132,6 +133,10 @@ function rowSides(row: DocumentChangeRow, word: string | undefined): string {
   return `${documentSide(row.fromValue)} → ${documentSide(row.toValue)}`;
 }
 
+/** ENG-8332 — the account a row prints: the served name, then the editor's id. */
+export const documentRowAccount = (row: DocumentChangeRow) =>
+  row.editorName ?? row.editorPlatformId;
+
 /**
  * One rendered row.
  *
@@ -152,16 +157,14 @@ export function formatDocumentRow(row: DocumentChangeRow): string {
     row.containerProviderId !== null
       ? `slide ${row.containerProviderId} / ${unit}`
       : unit;
-  // ENG-8332 — the served display name first, the editor's id as fallback.
-  const editorShown = row.editorName ?? row.editorPlatformId;
-  const editor = editorShown ? ` — by ${editorShown}` : '';
+  const account = accountClause(documentRowAccount(row), row.accountBasis);
   const when = row.occurredAt ?? row.firstObservedAt;
   const capped = row.truncated ? ' [text shortened]' : '';
   const label = documentChangeLabel(row.changeKind, row.anchorProviderId);
   return (
     `- **${where}**${label ? ` (${label})` : ''}: ` +
     `${rowSides(row, documentChangeWord(row.changeKind))}` +
-    `${editor}${aiLinksClause(row.aiLinks)} — ${when}${capped}`
+    `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`
   );
 }
 
@@ -182,7 +185,8 @@ export function formatDocumentChanges(
   // plan withheld AI attribution; absent reads as shown.
   const note =
     aiLinksUnavailableSuffix(response.aiLinksAvailable !== false) +
-    aiAttributionSuffix(aiAttributionFromBody(response));
+    aiAttributionSuffix(aiAttributionFromBody(response)) +
+    accountNoteSuffix(response.rows.map(documentRowAccount));
   const scope =
     `Changes to "${fileName}" since the last saved version ` +
     `(${response.windowStart}).`;

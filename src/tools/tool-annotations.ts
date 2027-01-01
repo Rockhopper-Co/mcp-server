@@ -9,10 +9,13 @@
  * error, not a silent default.
  *
  * - `readOnlyHint` — the call changes nothing, in Rockhopper or anywhere else.
- * - `destructiveHint` — the call overwrites or removes something a user cannot
- *   get back by running the tool again. Always `false` for a read tool.
- * - `openWorldHint` — the call reaches Microsoft (Graph) or Google (Drive)
- *   rather than only Rockhopper's own stored data.
+ * - `destructiveHint` — as the MCP specification (2025-06-18) defines it:
+ *   `true` means the tool may perform destructive updates, `false` that it
+ *   performs only additive ones. A tool that changes or removes an existing
+ *   record states `true`, whether or not the change can be undone. Always
+ *   `false` for a read tool.
+ * - `openWorldHint` — the call reaches Microsoft (Graph), Google (Drive) or
+ *   Smartsheet rather than only Rockhopper's own stored data.
  *
  * `idempotentHint` stays optional: it only means something for a write.
  *

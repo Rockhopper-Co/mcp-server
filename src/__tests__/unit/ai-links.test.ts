@@ -47,7 +47,7 @@ const cell = (over: Record<string, unknown>) => ({
 describe('formatSpreadsheetChangeRows — AI links (ENG-8331)', () => {
   it('prints one clause per linked row, by value', () => {
     expect(formatSpreadsheetChangeRows([cell({ aiLinks: [COPILOT] })])).toBe(
-      '- **Sheet1!A1** (value): 1 → 2 — by Ada — ' +
+      '- **Sheet1!A1** (value): 1 → 2 — account: Ada — ' +
         'AI: Microsoft Copilot (named_sheet, prompt prompt-1) — ' +
         '2026-10-29T10:00:00.000Z',
     );
@@ -63,7 +63,7 @@ describe('formatSpreadsheetChangeRows — AI links (ENG-8331)', () => {
 
   it('prints nothing extra for a row with no links, or none sent', () => {
     const plain =
-      '- **Sheet1!A1** (value): 1 → 2 — by Ada — 2026-10-29T10:00:00.000Z';
+      '- **Sheet1!A1** (value): 1 → 2 — account: Ada — 2026-10-29T10:00:00.000Z';
     expect(formatSpreadsheetChangeRows([cell({ aiLinks: [] })])).toBe(plain);
     expect(formatSpreadsheetChangeRows([cell({})])).toBe(plain);
   });
@@ -88,14 +88,14 @@ const docRow = (over: Partial<DocumentChangeRow>): DocumentChangeRow => ({
 describe('formatDocumentRow — AI links (ENG-8331)', () => {
   it('prints the clause after the editor, by value', () => {
     expect(formatDocumentRow(docRow({ aiLinks: [COPILOT] }))).toBe(
-      '- **w14-paraId-7A3B** (text): "Net 30 days" → "Net 60 days" — by editor-1 — ' +
+      '- **w14-paraId-7A3B** (text): "Net 30 days" → "Net 60 days" — account: editor-1 — ' +
         'AI: Microsoft Copilot (named_sheet, prompt prompt-1) — 2026-10-29T10:00:00.000Z',
     );
   });
 
   it('prints nothing extra with no links', () => {
     expect(formatDocumentRow(docRow({ aiLinks: [] }))).toBe(
-      '- **w14-paraId-7A3B** (text): "Net 30 days" → "Net 60 days" — by editor-1 — ' +
+      '- **w14-paraId-7A3B** (text): "Net 30 days" → "Net 60 days" — account: editor-1 — ' +
         '2026-10-29T10:00:00.000Z',
     );
   });
@@ -183,7 +183,7 @@ describe('get_cell_history — actor name and AI links (ENG-8331)', () => {
   it('prefers changedByName and prints the clause, by value', async () => {
     const text = await render([{ ...entry, changedByName: 'Ada', aiLinks: [COPILOT] }]);
     expect(text).toContain(
-      '- Version v3.0.0: **7** — by Ada — ' +
+      '- Version v3.0.0: **7** — account: Ada — ' +
         'AI: Microsoft Copilot (named_sheet, prompt prompt-1) — 2026-10-29T10:00:00.000Z',
     );
     expect(text).not.toContain('platform-id-1');
@@ -192,17 +192,23 @@ describe('get_cell_history — actor name and AI links (ENG-8331)', () => {
   it('falls back to changedBy and prints nothing extra with no links', async () => {
     const text = await render([{ ...entry, changedByName: null, aiLinks: [] }]);
     expect(text).toContain(
-      '- Version v3.0.0: **7** — by platform-id-1 — 2026-10-29T10:00:00.000Z',
+      '- Version v3.0.0: **7** — account: platform-id-1 — 2026-10-29T10:00:00.000Z',
     );
     expect(text).not.toContain('AI:');
   });
 
   it('appends the clause to a backend-formatted line', async () => {
     const text = await render([
-      { ...entry, formatted: 'v3.0.0: 7 — ai_auto — 2026-10-29T10:00:00.000Z', aiLinks: [CHATGPT] },
+      {
+        ...entry,
+        provenance: 'ai_auto',
+        formatted: 'v3.0.0: 7 — ai_auto (by platform-id-1) — 2026-10-29T10:00:00.000Z',
+        aiLinks: [CHATGPT],
+      },
     ]);
     expect(text).toContain(
-      '- v3.0.0: 7 — ai_auto — 2026-10-29T10:00:00.000Z — ' +
+      '- v3.0.0: 7 — how it changed was not recorded (account: platform-id-1) — ' +
+        '2026-10-29T10:00:00.000Z — ' +
         'AI: ChatGPT (content_match, prompt prompt-2)',
     );
   });

@@ -1,6 +1,7 @@
 import { ResourceTemplate } from '@modelcontextprotocol/server';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ApiClient } from '../api-client.js';
+import { renderCommentTree } from '../comment-text.js';
 
 export function registerReviewResources(
   server: McpServer,
@@ -43,12 +44,15 @@ export function registerReviewResources(
     },
     async (uri, { reviewId }) => {
       const review = await api.getReview(Number(reviewId));
+      const served = review.comments
+        ? { ...review, comments: renderCommentTree(review.comments) }
+        : review;
       return {
         contents: [
           {
             uri: uri.href,
             mimeType: 'application/json',
-            text: JSON.stringify(review, null, 2),
+            text: JSON.stringify(served, null, 2),
           },
         ],
       };

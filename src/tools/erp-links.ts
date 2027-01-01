@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { pathId } from '../path-id.js';
 import { readFailureText } from '../unknown-id.js';
 import {
   buildRecordKey,
@@ -186,13 +187,15 @@ export function registerErpLinkWriteTools(
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: false,
         openWorldHint: false,
       } satisfies ToolAnnotations,
     },
     async ({ fileMsId, linkId }) => {
       try {
+        // Refuses a crafted linkId before the file lookup sends a request.
+        pathId(linkId);
         const id = await internalIdOf(api, fileMsId);
         const link = await api.removeErpLink(id, linkId);
         return ok(

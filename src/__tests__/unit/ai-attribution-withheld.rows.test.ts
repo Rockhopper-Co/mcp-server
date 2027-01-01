@@ -40,10 +40,10 @@ const line = (row: Record<string, unknown>) =>
   );
 
 describe('withheld AI attribution — one cell-history row', () => {
-  it('positive control: an unlocked row whose value contains the locked word prints verbatim', () => {
+  it('positive control: an unlocked row whose value contains the locked word keeps that value', () => {
     const formatted = 'v2.0.0: "x — plan_locked" — human_direct (by Ada) — 2026-11-02T00:00:00.000Z';
     expect(line({ value: 'x — plan_locked', provenance: 'human_direct', actorKind: 'user', formatted })).toBe(
-      `- ${formatted}`,
+      '- v2.0.0: "x — plan_locked" — edited directly (account: Ada) — 2026-11-02T00:00:00.000Z',
     );
   });
 
@@ -55,7 +55,7 @@ describe('withheld AI attribution — one cell-history row', () => {
       drivingHuman: null,
       formatted: 'v2.0.0: 6 — plan_locked (by Ada) — first seen 2026-11-02T00:05:00.000Z',
     });
-    expect(out).toBe(`- v2.0.0: 6 — ${MARK} (by Ada) — first seen 2026-11-02T00:05:00.000Z`);
+    expect(out).toBe(`- v2.0.0: 6 — ${MARK} (account: Ada) — first seen 2026-11-02T00:05:00.000Z`);
     expect(out).not.toContain('2026-11-01T22:00:00.000Z');
   });
 
@@ -65,6 +65,7 @@ describe('withheld AI attribution — one cell-history row', () => {
       line({
         value: 'a — plan_locked',
         provenance: 'plan_locked',
+        changedBy: null,
         formatted: `v2.0.0: "a — plan_locked" — plan_locked — ${window}`,
       }),
     ).toBe(`- v2.0.0: "a — plan_locked" — ${MARK} — ${window}`);
@@ -72,17 +73,18 @@ describe('withheld AI attribution — one cell-history row', () => {
 
   it('a lock carried only by the actor kind or the actor claim appends the mark to the backend line', () => {
     const formatted = 'v2.0.0: 6 — human_direct (by Ada) — after 2026-11-01T23:00:00.000Z';
+    const inWords = 'v2.0.0: 6 — edited directly (account: Ada) — after 2026-11-01T23:00:00.000Z';
     expect(line({ provenance: 'human_direct', actorKind: 'plan_locked', formatted })).toBe(
-      `- ${formatted} — ${MARK}`,
+      `- ${inWords} — ${MARK}`,
     );
     expect(
       line({ provenance: 'human_direct', actorKind: 'user', actorClaim: 'plan_locked', formatted }),
-    ).toBe(`- ${formatted} — ${MARK}`);
+    ).toBe(`- ${inWords} — ${MARK}`);
   });
 
   it('an older backend with no formatted line keeps the original rendering', () => {
     expect(line({ provenance: 'plan_locked' })).toBe(
-      `- Version v2.0.0: **6** — by Ada — ${MARK} — 2026-11-02T00:00:00.000Z`,
+      `- Version v2.0.0: **6** — account: Ada — ${MARK} — 2026-11-02T00:00:00.000Z`,
     );
   });
 });

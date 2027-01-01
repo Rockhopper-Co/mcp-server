@@ -174,19 +174,23 @@ describe('MCP in-memory protocol e2e', () => {
       expect(annotationsFor(name).readOnlyHint, name).toBe(true);
     }
 
-    // The two that destroy something a user cannot get back by re-running
-    // the tool. A host that auto-runs these has been told it may.
+    // These change or remove an existing record, so none may be labelled as
+    // only adding (MCP specification, `destructiveHint`).
     for (const name of [
-      'discard_changes',
+      'approve_review',
       'cancel_review',
+      'discard_changes',
+      'rename_file',
+      'resolve_comment',
+      'unlink_erp_record',
     ]) {
       expect(annotationsFor(name).destructiveHint, name).toBe(true);
       expect(annotationsFor(name).readOnlyHint, name).toBe(false);
     }
 
     // …and the pairing, so the loop above is not satisfied by marking
-    // everything destructive: an ordinary write is not.
-    for (const name of ['add_comment', 'create_version', 'rename_file']) {
+    // everything destructive: these writes are not labelled so.
+    for (const name of ['add_comment', 'link_erp_record']) {
       expect(annotationsFor(name).destructiveHint, name).toBe(false);
       expect(annotationsFor(name).readOnlyHint, name).toBe(false);
     }

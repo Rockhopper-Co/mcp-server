@@ -95,9 +95,10 @@ export function registerWriteCommentTools(
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
-        // A top-level comment is stored in Rockhopper only; nothing is written
-        // back to the workbook (backend `file-chat.service.ts!create`).
-        openWorldHint: false,
+        // On a Smartsheet sheet the comment is also sent to Smartsheet; on any
+        // other file it stays in Rockhopper (backend
+        // `file-chat.service.ts!syncRootToNativeThread`).
+        openWorldHint: true,
       } satisfies ToolAnnotations,
     },
     async ({ fileMsId, message, cellReference, versionInternalId, anchor }) => {
@@ -174,9 +175,10 @@ export function registerWriteCommentTools(
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
-        // A reply is written back to the native thread: Google Drive through
-        // the service account, Excel through Graph when an interactive login
-        // is present (backend `file-chat.service.ts!syncReplyToNativeThread`).
+        // A reply is written back to the native thread: Smartsheet, Google
+        // Drive through the author's own Google link, Excel through Graph when
+        // an interactive login is present (backend
+        // `file-chat.service.ts!syncReplyToNativeThread`).
         openWorldHint: true,
       } satisfies ToolAnnotations,
     },
@@ -220,7 +222,7 @@ export function registerWriteCommentTools(
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         // Resolving updates the Rockhopper row only (`PATCH /file-chat/:id`).
         openWorldHint: false,

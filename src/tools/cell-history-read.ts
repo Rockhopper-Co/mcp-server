@@ -9,6 +9,12 @@ import {
 import type { ApiClient } from '../api-client.js';
 import { readFailureText } from '../unknown-id.js';
 import {
+  accountClause,
+  accountNoteSuffix,
+  accountWords,
+  causeWords,
+} from '../change-account-words.js';
+import {
   aiLinksClause,
   aiLinksUnavailableSuffix,
 } from '../change-row-vocabulary.js';
@@ -51,6 +57,34 @@ interface ToolResult {
   isError?: boolean;
 }
 
+/** The account an entry prints; the display name wins. */
+const entryAccount = (h: CellHistoryEntry) => h.changedByName ?? h.changedBy;
+
+/** Between the parts of a backend line. The time, its last part, holds none. */
+const PART = ' — ';
+
+/**
+ * The backend's line with its cause and account in words. A current backend
+ * already sends words, and its line is returned as it is. An older one wrote
+ * the raw provenance, then `(driven by <name>)`, `(by <name>)` or nothing, just
+ * before the time; only that part is replaced, so the same text inside the
+ * cell's value is never touched. A withheld provenance stays as sent, for
+ * {@link withheldFormatted}.
+ */
+function lineInWords(h: CellHistoryEntry, formatted: string): string {
+  const lastPart = formatted.lastIndexOf(PART);
+  if (h.provenance === undefined || lastPart === -1) return formatted;
+  const line = formatted.slice(0, lastPart);
+  const older = [` (driven by ${h.drivingHuman})`, ` (by ${h.changedBy})`, '']
+    .map((who) => `${PART}${h.provenance}${who}`)
+    .find((part) => line.endsWith(part));
+  if (older === undefined) return formatted;
+  const cause = isPlanLocked(h.provenance) ? h.provenance : causeWords(h.provenance);
+  const words = accountWords(entryAccount(h), h.accountBasis);
+  const account = words === null ? '' : ` (${words})`;
+  return line.slice(0, -older.length) + PART + cause + account + formatted.slice(lastPart);
+}
+
 /**
  * A row whose AI provenance, actor kind or actor claim the organization's plan
  * withheld. The claim matters on its own: a person accepting an AI suggestion
@@ -85,10 +119,10 @@ function withheldFormatted(h: CellHistoryEntry, formatted: string): string {
 
 /**
  * A ledger-served entry carries a backend-rendered
- * `formatted` line — 'vX.Y.Z: <value> — <provenance> (driven by <human>) —
- * <when>' — printed verbatim. An older backend's entry has only the four core
- * fields; it keeps the original rendering. The AI clause follows
- * either form; the display name wins.
+ * `formatted` line — 'vX.Y.Z: <value> — <cause> (<account>) — <when>' — printed
+ * in words ({@link lineInWords}). The oldest backend's entry has only the four
+ * core fields; it keeps the original rendering. The AI clause follows either
+ * form, and is the only part of a line that names an AI.
  *
  * A withheld row never prints the raw `plan_locked`: it is not a provenance.
  */
@@ -96,13 +130,13 @@ export function cellHistoryLine(h: CellHistoryEntry): string {
   const ai = aiLinksClause(h.aiLinks);
   const withheld = isWithheldRow(h);
   if (h.formatted) {
-    return `- ${withheld ? withheldFormatted(h, h.formatted) : h.formatted}${ai}`;
+    const line = lineInWords(h, h.formatted);
+    return `- ${withheld ? withheldFormatted(h, line) : line}${ai}`;
   }
-  const actor = h.changedByName ?? h.changedBy;
   return (
     `- Version ${h.versionId}: **${JSON.stringify(h.value)}**` +
     (withheld && h.formula ? ` [${h.formula}]` : '') +
-    (actor ? ` — by ${actor}` : '') +
+    accountClause(entryAccount(h), h.accountBasis) +
     (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : '') +
     `${ai} — ${h.changedAt}`
   );
@@ -168,7 +202,8 @@ export async function readCellHistory(
           text:
             text +
             aiLinksUnavailableSuffix(linksChecked) +
-            aiAttributionSuffix(attribution),
+            aiAttributionSuffix(attribution) +
+            accountNoteSuffix(history.map(entryAccount)),
         },
       ],
     };

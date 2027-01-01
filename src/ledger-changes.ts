@@ -58,6 +58,8 @@ const row = (
   ...fields,
   byUserPlatformType: item.byUserPlatformType ?? null,
   byUserName: item.byUserName ?? null,
+  // Set only when served, so an older backend's row keeps its shape.
+  ...(item.accountBasis ? { accountBasis: item.accountBasis } : {}),
   processingStatus: item.processingStatus ?? null,
   attributionConfidence: item.attributionConfidence ?? null,
   aiLinks: item.aiLinks ?? [],

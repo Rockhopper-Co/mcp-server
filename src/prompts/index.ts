@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
 import { readFileChanges } from '../file-changes.js';
 import { changeCountLine, changeSummarySection } from './change-sections.js';
-import { renderMentions } from '../mentions.js';
+import { commentText } from '../comment-text.js';
 import { commentLocation } from '../comment-location.js';
 import { formatVersion } from '../version-format.js';
 import { displayUserName } from '../user-display-name.js';
@@ -47,7 +47,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
                 `Summarize the recent activity on the file "${file.name}".\n\n` +
                 `## Recent Versions (last ${recentVersions.length} of ${versions.length})\n${versionSummary}\n\n` +
                 `${changeSummarySection(changes)}\n\n` +
-                `Provide a concise summary of what has changed recently, who made changes, and any notable patterns.`,
+                `Provide a concise summary of what has changed recently, which accounts the changes were saved under, and any notable patterns.`,
             },
           },
         ],
@@ -130,7 +130,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
               const cell = commentLocation(c, file.fileType);
               const replyCount = c.replies?.length || 0;
               return (
-                `- **${author}**${cell}: "${renderMentions(c.message)}" (${c.createdAt})` +
+                `- **${author}**${cell}: "${commentText(c)}" (${c.createdAt})` +
                 (replyCount ? ` — ${replyCount} replies` : '')
               );
             })

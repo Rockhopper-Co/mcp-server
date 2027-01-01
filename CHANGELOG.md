@@ -6,8 +6,44 @@ All notable changes to this project are documented here. Follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A change names the account it was saved under, and no longer says "by" that name.**
+  A name on a change does not say whether a person or AI made it. Change rows and
+  cell history now read "saved under Dana Lee's account" (or "account: Dana Lee"
+  when Rockhopper does not say more), and an answer that names an account ends
+  with a sentence saying so. How a cell changed prints in words, such as "edited
+  directly", instead of a stored value. A Smartsheet line prints a name or an
+  address, never the kind of actor. The `summarize-file-changes` prompt asks which
+  accounts changes were saved under, not who made them. Who made a version still
+  reads "by".
+- **A comment says how many pictures it has** (ENG-11638). `get_file_comments`, the
+  `unresolved-comments` prompt and the file-comments and review resources print
+  "[2 pictures, open in Rockhopper to see them]" after the text, or alone when the
+  comment has no text. The two resources also list each picture's id, type and size.
+
 ### Fixed
 
+- **`add_comment` states `openWorldHint: true`** (ENG-11638). A comment on a
+  Smartsheet sheet is also sent to Smartsheet. A host may now ask before the call.
+- **The review resource prints a mention in a comment as a name** (ENG-11638). It
+  served the stored form, which holds the person's email address.
+- **A paragraph's or shape's history that is cut says the oldest changes are not listed** (ENG-8135).
+  The note said the most recent ones were missing, but those are the ones shown.
+- **A write the server cannot fully store says that nothing was changed** (ENG-11115).
+  Rockhopper can refuse a write that has a field it does not know yet. The tool now
+  says so and names the field, instead of printing a raw HTTP error.
+- **A version Rockhopper no longer accepts says so** (ENG-11106). Every request now
+  names the package version. When Rockhopper refuses it as too old, the tool, or
+  the launch, answers with the version to update to instead of a raw HTTP error.
+- **An id a tool receives can no longer add a path segment or a query to the request** (ENG-11453).
+  Every id placed in a request path is now encoded, and an id that is empty, is
+  `.` or `..`, or holds `/`, `\`, `?`, `#`, `%` or a control character is refused
+  before the request is sent. Ids Rockhopper returns work as before.
+- **`rename_file`, `resolve_comment`, `approve_review` and `unlink_erp_record`
+  state `destructiveHint: true`** (ENG-11269). Each changes or removes an
+  existing record, and the MCP specification reserves `false` for tools that
+  only add.
 - **`list_unenrolled_files` tells a user Microsoft wants back to run `connect_microsoft`** (ENG-10933).
   The backend now keeps a Microsoft link that hits a multi-factor or Conditional
   Access demand and records `SIGN_IN_REQUIRED`. That code was unknown here, so the

@@ -68,10 +68,21 @@ describe('a change row renders compactly (ENG-5876)', () => {
     expect(text.length).toBeLessThan(PAGE_BUDGET_CHARS);
   });
 
+  // Defect: the longest account words push a full page past what a client reads.
+  it(`stays under ${PAGE_BUDGET_CHARS} characters with the longest account words`, () => {
+    const text = formatSpreadsheetChangeRows(
+      page().map((row) => ({ ...row, accountBasis: 'last_saver' })),
+    );
+    expect(text.split("in a version last saved under Avery Controller's account")).toHaveLength(
+      ROWS_PER_PAGE + 1,
+    );
+    expect(text.length).toBeLessThan(PAGE_BUDGET_CHARS);
+  });
+
   it('says the displayed value on each side, and no formula when it did not change', () => {
     const [, unchanged] = page();
     expect(formatSpreadsheetChangeRows([unchanged])).toBe(
-      '- **FMV!D13** (value): "$11,801,000" → "$12,101,000" — by Avery Controller — 2026-12-01T17:04:11.512Z',
+      '- **FMV!D13** (value): "$11,801,000" → "$12,101,000" — account: Avery Controller — 2026-12-01T17:04:11.512Z',
     );
   });
 
@@ -81,7 +92,7 @@ describe('a change row renders compactly (ENG-5876)', () => {
       '- **FMV!D12** (formula): "$11,800,000" → "$12,100,000", formula ' +
         "=SUMIFS('TB - Consolidated'!$F:$F,'TB - Consolidated'!$A:$A,$A12,'TB - Consolidated'!$C:$C,FMV!$C$2) → " +
         "=SUMIFS('TB - Consolidated'!$F:$F,'TB - Consolidated'!$A:$A,$A12,'TB - Consolidated'!$C:$C,FMV!$C$3)" +
-        ' — by Avery Controller — 2026-12-01T17:04:11.512Z',
+        ' — account: Avery Controller — 2026-12-01T17:04:11.512Z',
     );
   });
 
