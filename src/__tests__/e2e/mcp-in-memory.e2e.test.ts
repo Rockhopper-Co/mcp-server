@@ -2,6 +2,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiClient } from '../../api-client.js';
 import { createServer } from '../../server.js';
+import type { LineCharAddress } from '../../types.js';
 import {
   startMockRockhopperApiServer,
   stopMockRockhopperApiServer,
@@ -628,7 +629,10 @@ describe('MCP in-memory protocol e2e', () => {
     const served = JSON.parse(String((result.contents[0] as { text: string }).text));
     expect(served.rows[0].anchorProviderId).toBe('w14-paraId-7A3B');
     expect(served.rows[0].fromValue).toEqual({ v: 'Net 30 days' });
-    expect(served.rows[0].lineCharAddress.to.start).toEqual({
+    const placed: { rows: { lineCharAddress?: LineCharAddress }[] } = JSON.parse(
+      String((result.contents[0] as { text: string }).text),
+    );
+    expect(placed.rows[0]?.lineCharAddress?.to?.start).toEqual({
       line: 415,
       char: 18,
       page: 7,

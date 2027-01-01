@@ -167,8 +167,9 @@ export function formatDocumentRow(row: DocumentChangeRow): string {
   const capped = row.truncated ? ' [text shortened]' : '';
   const label = documentChangeLabel(row.changeKind, row.anchorProviderId);
   const place = linePlace(row.lineCharAddress);
+  const at = place ? `, ${place}` : '';
   return (
-    `- **${where}**${place ? `, ${place}` : ''}${label ? ` (${label})` : ''}: ` +
+    `- **${where}**${at}${label ? ` (${label})` : ''}: ` +
     `${rowSides(row, documentChangeWord(row.changeKind))}` +
     `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`
   );

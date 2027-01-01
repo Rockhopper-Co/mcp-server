@@ -122,11 +122,10 @@ const LineCharSpanSchema = z.object({
  * earlier side a change would read as an added paragraph. The read goes on.
  */
 const LineCharAddressSchema = z
-  .object({
+  .looseObject({
     from: LineCharSpanSchema.optional(),
     to: LineCharSpanSchema.optional(),
   })
-  .passthrough()
   .optional()
   .catch(undefined);
 
