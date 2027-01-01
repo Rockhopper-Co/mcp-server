@@ -28,24 +28,17 @@ name: auto-elevation-pr
 # state of one that is already open.  An open elevation is the release sitting
 # in its normal state, not a task anyone is late on.
 #
-# ENG-3502 — IT DOES NOW CLOSE AND REOPEN THE `dev` -> `staging` ELEVATION, and
-# only that one, when a push lands on `dev` while it is open.  David ruled this
-# on 2026-08-27: "option A plus the full suite."  The decision table lives in
-# `scripts/auto-elevation-pr.sh` section 2a with the reasoning and the three
-# rejected options; cases 19-24 of the test file assert it in both directions.
+# ENG-10447, 2027-01-01 — THE DECISION: IT NEVER CLOSES, REOPENS OR RESTARTS ONE
+# EITHER.  Every gate runs on the elevation's own `synchronize` (ENG-5367), so
+# the push that moves `dev` or `staging`, made by the person who merges, starts
+# the suite by itself: run 50196667669 on b7b1624f1, 8 seconds
+# after the merge commit.
 #
-# THE DEFECT IT FIXES.  The gate workflows refuse to re-run on a `synchronize`
-# whose head is `dev` or `staging` (ENG-3437, correct in isolation), and this
-# workflow opens an elevation once and then never touches it — so every merge
-# into `dev` after that arrived as a `synchronize` and was never gated.  Gate 3
-# could only ever fire against whatever `dev` held at open time.  Measured on
-# frontend #1658: 29 commits reached `staging` with every substantive check
-# SKIPPED.  A close followed by a reopen emits `reopened`, which is in all three
-# `types:` lists and is not a `synchronize`, so the gate fires on the real
-# content with the ENG-3437 leg untouched.
-#
-# The pull request keeps its number, its branches, its draft state and its
-# review history.  The close is how the event is emitted, never a disposition.
+# It replaces ENG-3502 (2026-08-27), which closed and reopened the `dev` ->
+# `staging` elevation because the gates then ignored `synchronize`.  With both in
+# place one merge started two suites on one commit and the second cancelled the
+# first.  If a gate ever ignores an elevation's `synchronize` again, fix that
+# gate; do not bring the reopen back.
 #
 # That line read "mark one ready or draft" until 2026-08-26.  ENG-3437 makes the
 # `staging` -> `main` leg open its pull request AS a draft — `scripts/`
@@ -71,12 +64,6 @@ on:
   # appear, so this is the fast path.
   push:
     branches: [dev, staging]
-    # ENG-3502 makes this trigger do double duty: it opens the elevation when
-    # none exists, AND it is the only signal that new content landed on a
-    # standing one.  `ELEVATION_PUSHED_REF` below carries which branch was
-    # pushed, and the refresh happens only when that is the elevation's head —
-    # so cron and `workflow_dispatch` cannot churn a pull request whose gate
-    # has already seen its tip.
 
   schedule:
     # 14:40 UTC — early morning Pacific, so anything that accumulated overnight
@@ -152,14 +139,7 @@ jobs:
     #
     # `cancel-in-progress: true` (ENG-4183). This operation is idempotent and
     # last-write-wins by nature — it makes the elevation pull request reflect the
-    # CURRENT head — so a superseded run's close/reopen is pure waste. Before
-    # this, three pushes 12 seconds apart each performed their own close/reopen;
-    # `reopened` is a `pull_request` activity type so it retriggers every gate
-    # workflow, and closing cancels the in-flight ones. Two complete gate sets
-    # were started and destroyed on one head sha (frontend #1799, 2026-09-03).
-    # The self-hosted fleet's 2-7 minute queue used to coalesce rapid pushes and
-    # was masking this; the workflow is GitHub-hosted now and runs in ~30s, so
-    # nothing else collapses them.
+    # CURRENT head — so a superseded run is pure waste.
     # Do NOT "restore" `false` on the reasoning that an elevation run must never
     # be cancelled: only a SUPERSEDED run is cancelled, and the run that replaces
     # it does the same idempotent work against a newer head.
@@ -274,10 +254,4 @@ jobs:
           ELEVATION_HEAD: ${{ matrix.head }}
           ELEVATION_BASE: ${{ matrix.base }}
           ELEVATION_REVIEWER: ${{ matrix.reviewer }}
-          # ENG-3502. Empty on `schedule` and `workflow_dispatch`, which is what
-          # keeps the daily backstop from re-running the suite against content
-          # the gate has already seen. `github.ref_name` on a push run is the
-          # pushed branch; the script compares it to the head and refreshes only
-          # on a match.
-          ELEVATION_PUSHED_REF: ${{ github.event_name == 'push' && github.ref_name || '' }}
         run: bash scripts/auto-elevation-pr.sh
