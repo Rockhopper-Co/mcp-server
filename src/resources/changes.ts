@@ -13,6 +13,7 @@ import {
   readFileChanges,
   type FileChangesRead,
 } from '../file-changes.js';
+import { updatingNote } from '../ledger-freshness.js';
 
 /** The account each row of a served read names. */
 function namedAccounts(read: Exclude<FileChangesRead, { kind: 'unavailable' }>) {
@@ -72,13 +73,18 @@ export function registerChangeResources(
       // Nothing is added when shown, so an entitled body keeps its bytes.
       const withheld = aiAttributionWithheldNote(aiAttributionFromBody(body));
       // Where a row names an account, the body says what a name is.
-      const account = accountNote(namedAccounts(read));
+      const accounts = namedAccounts(read);
+      const account = accountNote(accounts);
+      // The body's own `ledgerFreshness` says so too; the sentence says what
+      // not to conclude from it. One account per row, so this is the row count.
+      const updating = updatingNote(body, accounts.length);
       const served = Array.isArray(body)
         ? body
         : {
             ...body,
             ...(withheld === null ? {} : { aiAttributionNote: withheld }),
             ...(account === null ? {} : { accountNote: account }),
+            ...(updating === null ? {} : { updatingNote: updating }),
           };
       return {
         contents: [

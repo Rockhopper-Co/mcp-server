@@ -91,6 +91,56 @@ export function freshnessFromHeaders(
   return { state, retryAfterSeconds: retryAfter(headers!) };
 }
 
+/**
+ * The freshness a change list's BODY states (`ledgerFreshness`: the workbook
+ * compare routes and the document-changes route). Absent is complete: an older
+ * backend sends none, and a list read from the file itself carries none. Any
+ * value but a readable `current` is updating, as for the header.
+ */
+export function bodyIsUpdating(body: unknown): boolean {
+  const freshness =
+    typeof body === 'object' && body !== null
+      ? (body as { ledgerFreshness?: unknown }).ledgerFreshness
+      : undefined;
+  if (freshness === undefined || freshness === null) return false;
+  const parsed = LedgerFreshnessWireSchema.safeParse(freshness);
+  return !(parsed.success && parsed.data.state === 'current');
+}
+
+/**
+ * The same answer on a page this client builds from several reads, in the
+ * backend's own field so {@link bodyIsUpdating} reads it back. Nothing when
+ * complete, so a complete page keeps its bytes.
+ */
+export interface FreshnessWireField {
+  ledgerFreshness?: { state: 'updating' };
+}
+export const freshnessWireField = (updating: boolean): FreshnessWireField =>
+  updating ? { ledgerFreshness: { state: 'updating' } } : {};
+
+/** The UPDATING line of a list whose read was not complete, else null. */
+export function updatingNote(body: unknown, count: number): string | null {
+  return bodyIsUpdating(body)
+    ? updatingLine(count, DEFAULT_RETRY_AFTER_SECONDS)
+    : null;
+}
+
+/**
+ * A change list's text, opened with that line. `claimsNone`: `text` only says
+ * that nothing changed. An updating zero is not that claim, so the line then
+ * stands in place of the text.
+ */
+export function openWithFreshness(
+  body: unknown,
+  count: number,
+  text: string,
+  claimsNone: boolean,
+): string {
+  const note = updatingNote(body, count);
+  if (note === null) return text;
+  return claimsNone ? note : `${note}\n\n${text}`;
+}
+
 /** Either source saying `updating` wins; `current` needs both. */
 export function mergeFreshness(
   a: ReadFreshness,
