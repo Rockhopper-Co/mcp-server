@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bodyIsUpdating } from '../../ledger-freshness.js';
-import { registerPrompts } from '../../prompts/index.js';
-import { registerResources } from '../../resources/index.js';
-import { registerTools } from '../../tools/index.js';
 import { DocumentChangesResponseSchema } from '../../zod-schemas.js';
 import { serveLedger, servedCell } from './ledger-mock.js';
-import { createRecordingServer } from './recording-server.js';
-import { createMockApiClient } from './test-helpers.js';
+import { askServer, mockedClient } from './real-server.js';
 
 /**
  * ENG-5898 — the compare and document-changes bodies carry `ledgerFreshness`
@@ -22,12 +18,12 @@ const UPDATING = {
 };
 const CURRENT = { ...UPDATING, state: 'current', reasons: [] };
 
-type Api = ReturnType<typeof createMockApiClient>;
+type Api = ReturnType<typeof mockedClient>;
 type Served = 'summary' | 'page';
 
 /** A workbook whose summary or sheet page carries `ledgerFreshness`. */
 function workbook(cells: string[], on: Served | null, freshness: unknown = UPDATING): Api {
-  const api = createMockApiClient();
+  const api = mockedClient();
   serveLedger(api, [{ name: 'Sheet1', cells: cells.map((cell) => servedCell({ cell })) }]);
   const mock = on === 'page' ? api.getCompareSheet : api.getCompareSummary;
   const serve = mock.getMockImplementation();
@@ -41,7 +37,7 @@ function workbook(cells: string[], on: Served | null, freshness: unknown = UPDAT
 }
 
 function wordFile(rows: unknown[], freshness?: unknown): Api {
-  const api = createMockApiClient();
+  const api = mockedClient();
   api.getEnrolledFile.mockResolvedValue({
     internalId: 20,
     platformId: 'file-1',
@@ -73,31 +69,15 @@ const PARAGRAPH = {
   toValue: { v: 'Net 60' },
 };
 
-async function tool(api: Api, args: Record<string, unknown> = {}): Promise<string> {
-  const recorded = createRecordingServer();
-  registerTools(recorded.server as never, api as never);
-  const answer = await recorded.tool('get_unattributed_changes')({
-    fileMsId: 'file-1',
-    ...args,
-  });
-  return answer.content[0].text;
-}
+const tool = async (api: Api, args: Record<string, unknown> = {}) =>
+  (await askServer(api).tool('get_unattributed_changes', { fileMsId: 'file-1', ...args })).text;
 
-async function prompt(api: Api, name: string): Promise<string> {
-  const recorded = createRecordingServer();
-  registerPrompts(recorded.server as never, api as never);
-  const answer = await recorded.prompt(name)({ fileMsId: 'file-1' });
-  return answer.messages[0].content.text;
-}
+const prompt = (api: Api, name: string) =>
+  askServer(api).prompt(name, { fileMsId: 'file-1' });
 
 async function resource(api: Api): Promise<Record<string, unknown>> {
-  const recorded = createRecordingServer();
-  registerResources(recorded.server as never, api as never);
-  const answer = await recorded.resource('unattributed-changes')(
-    new URL('rockhopper://files/file-1/changes'),
-    { fileMsId: 'file-1' },
-  );
-  return JSON.parse(answer.contents[0].text) as Record<string, unknown>;
+  const text = await askServer(api).resource('rockhopper://files/file-1/changes');
+  return JSON.parse(text) as Record<string, unknown>;
 }
 
 const OPENING = 'UPDATING — incomplete:';
