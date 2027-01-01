@@ -32,6 +32,10 @@ All notable changes to this project are documented here. Follows
   Smartsheet sheet is also sent to Smartsheet. A host may now ask before the call.
 - **The review resource prints a mention in a comment as a name** (ENG-11638). It
   served the stored form, which holds the person's email address.
+- **`get_cell_history` names a discard as `get_file_versions` does** (ENG-4351).
+  A change saved by a discard of v2.0.0 read `v-2.0.0`, a version no file has. It
+  now reads `discard of v2.0.0`. A discard of a 0.x version, which read `v0.-5.0`
+  in both tools and in the prompts, now reads `discard of v0.5.0`.
 - **A paragraph's or shape's history that is cut says the oldest changes are not listed** (ENG-8135).
   The note said the most recent ones were missing, but those are the ones shown.
 - **A write the server cannot fully store says that nothing was changed** (ENG-11115).
