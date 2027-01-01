@@ -36,3 +36,14 @@ describe('describeServerOutcome with a word this release has never heard of', ()
     expect(answer.text).not.toContain('answered "');
   });
 });
+
+// Defect (ENG-2580): the backend had sent `refused` since ENG-9399 and this
+// package did not know the word, so a file nobody added was reported `enrolled`.
+describe('describeServerOutcome for a file the server refused', () => {
+  it('says it was not added, and never that it was enrolled', () => {
+    const answer = describeServerOutcome('refused', 'Budget.xlsx', '');
+
+    expect(answer.outcome).toBe('conversion_refused');
+    expect(answer.text).toContain('"Budget.xlsx" was not added');
+  });
+});
