@@ -71,9 +71,14 @@ export function answerAfterWrite(input: {
     name,
     who,
   );
-  const changes = idChangesOnConversion(target, fields.conversion, id);
+  // ENG-2580: `refused` with no reason given is still an error, and no later
+  // conversion will give the file a new id.
+  const refused = outcome === 'conversion_refused';
+  const changes =
+    !refused && idChangesOnConversion(target, fields.conversion, id);
   return {
     outcome,
+    ...(refused ? { isError: true } : {}),
     text: [text, conversionSentence(fields, context), changes ? ID_CHANGES_NOTE : '']
       .filter(Boolean)
       .join(' '),
