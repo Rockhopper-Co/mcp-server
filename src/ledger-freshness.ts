@@ -40,9 +40,10 @@ export const LedgerFreshnessWireSchema = z
   .passthrough();
 
 /**
- * ENG-5522 — the backend's `refusal` beside an `updating` state: one sheet is too
- * large to compare, so no wait completes the list. Read apart from the state, so
- * a refusal this build does not know leaves the answer `updating`.
+ * ENG-5522 — the backend's `refusal` beside the state: one sheet is too large to
+ * compare, so the list is incomplete whatever the state says, `current` included,
+ * and no wait completes it. A refusal this build does not know leaves the state
+ * as it is.
  */
 const SheetRefusalWireSchema = z.object({
   refusal: z.object({
@@ -71,16 +72,20 @@ function retryAfter(headers: { get(name: string): string | null }): number {
     : DEFAULT_RETRY_AFTER_SECONDS;
 }
 
-/** A readable `current` is current. Any other value is `updating`. */
+/** A refused sheet is never complete. Else a readable `current` is current, and
+ * any other value is `updating`. */
 function stateOf(
   freshness: unknown,
 ): Pick<ReadFreshness, 'state' | 'refusedSheet'> {
-  const parsed = LedgerFreshnessWireSchema.safeParse(freshness);
-  if (parsed.success && parsed.data.state === 'current') return { state: 'current' };
   const refused = SheetRefusalWireSchema.safeParse(freshness);
-  return refused.success
-    ? { state: 'updating', refusedSheet: refused.data.refusal.sheetName }
-    : { state: 'updating' };
+  if (refused.success) {
+    return { state: 'updating', refusedSheet: refused.data.refusal.sheetName };
+  }
+  const parsed = LedgerFreshnessWireSchema.safeParse(freshness);
+  return {
+    state:
+      parsed.success && parsed.data.state === 'current' ? 'current' : 'updating',
+  };
 }
 
 /**

@@ -155,8 +155,8 @@ describe('the other surfaces that report the same list', () => {
 });
 
 /**
- * ENG-5522 — a workbook with a sheet too large to compare. The state stays
- * `updating`, for clients that do not know `refusal`, and no retry completes it.
+ * ENG-5522 — a workbook with a sheet too large to compare. The backend keeps the
+ * state as it would be without the refusal, and no retry completes the list.
  */
 const REFUSED = { ...UPDATING, refusal: { code: 'sheet_too_large', sheetName: 'Data' } };
 const TOO_LARGE = 'TOO LARGE TO COMPARE — incomplete: the sheet "Data" is too large';
@@ -179,6 +179,15 @@ describe('a workbook with a sheet too large to compare (ENG-5522)', () => {
     expectRefusal(text);
     expect(text.startsWith('TOO LARGE TO COMPARE')).toBe(true);
     expect(text).toContain('**Sheet1!L17**');
+  });
+
+  it('is incomplete beside a state of current too', async () => {
+    const refused = { ...CURRENT, refusal: REFUSED.refusal };
+    for (const on of ['summary', 'page'] as const) {
+      expectRefusal(await tool(workbook(['L17'], on, refused)));
+    }
+    const body = await resource(workbook([], 'summary', refused));
+    expectRefusal(body.updatingNote);
   });
 
   it('never says the workbook has no changes', async () => {
