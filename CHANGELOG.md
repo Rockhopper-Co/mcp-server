@@ -28,6 +28,10 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **A request the firewall refuses says so in words** (ENG-11428). Text that looks like
+  an attack, such as a link with an IP address or "../", could be refused before
+  Rockhopper saw it, and the tool printed the refusal's HTML page. It now says what
+  happened, that it is not about permissions, and to try other words.
 - **`add_comment` states `openWorldHint: true`** (ENG-11638). A comment on a
   Smartsheet sheet is also sent to Smartsheet. A host may now ask before the call.
 - **The review resource prints a mention in a comment as a name** (ENG-11638). It
