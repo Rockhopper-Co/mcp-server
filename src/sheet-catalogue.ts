@@ -371,10 +371,9 @@ export async function assertSheetExists(
  * {@link assertSheetExists} for a caller that holds only a `platformId`.
  *
  * `get_cell_history` is that caller: it never fetches the file, so it pays the
- * id hop too — and, like the catalogue read itself, ONLY on the empty path.
- * `get_unattributed_changes` already has the file in hand (ENG-5397 fetches it
- * unconditionally to route on type) and calls {@link assertSheetExists}
- * directly.
+ * id hop too — and, like the catalogue read itself, ONLY on the empty path. The
+ * file is returned, so what the caller reads next needs no second hop.
+ * `get_unattributed_changes` has the file and calls {@link assertSheetExists}.
  */
 export async function assertSheetExistsForFile(
   api: SheetCatalogueApi & {
@@ -382,7 +381,7 @@ export async function assertSheetExistsForFile(
   },
   fileMsId: string,
   sheetName: string,
-): Promise<void> {
+): Promise<SheetCatalogueFile> {
   let file: SheetCatalogueFile;
   try {
     file = await api.getEnrolledFile(fileMsId);
@@ -394,4 +393,5 @@ export async function assertSheetExistsForFile(
     });
   }
   await assertSheetExists(api, file, sheetName);
+  return file;
 }
