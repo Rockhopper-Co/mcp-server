@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { registerTools } from '../../tools/index.js';
 import { RockhopperApiError } from '../../api-client.js';
+import { MAX_LIST_PAGES } from '../../live-cell-change.js';
 import { serveLedger, servedCell } from './ledger-mock.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
@@ -75,6 +76,44 @@ describe('get_cell_history on a cell the change list shows (ENG-9273)', () => {
     const result = await history(api);
     expect(result.isError).toBe(true);
     expect(result.content[0].text).not.toContain('No history found');
+  });
+
+  it.each(['getCompareSummary', 'getCompareSheet'] as const)(
+    'never says "no history" when %s answers that the list is updating',
+    async (read) => {
+      const api = file([ROW]);
+      const serve = api[read].getMockImplementation();
+      api[read].mockImplementation(async (...args: unknown[]) => ({
+        ...(await serve?.(...args)),
+        ledgerFreshness: { state: 'updating', reasons: [{ code: 'no_live_answer' }] },
+      }));
+      const text = (await history(api, 'L18')).content[0].text;
+      expect(text.startsWith('UPDATING — incomplete:')).toBe(true);
+      expect(text).not.toContain('No history found');
+    },
+  );
+
+  it('does not read the list while a fold is rewriting it', async () => {
+    const api = file([ROW]);
+    api.getFoldStatus.mockResolvedValue({ foldPending: true, foldTargetVersionId: 9 });
+    const text = (await history(api)).content[0].text;
+    expect(api.getCompareSummary).not.toHaveBeenCalled();
+    expect(text.startsWith('UPDATING — incomplete:')).toBe(true);
+    expect(text).not.toContain('not in a saved version yet');
+  });
+
+  it('stops on a very long list, and says the cell was not ruled out', async () => {
+    const api = file([ROW]);
+    const serve = api.getCompareSheet.getMockImplementation();
+    api.getCompareSheet.mockImplementation(async (...args: unknown[]) => ({
+      ...(await serve?.(...args)),
+      cellChanges: [servedCell({ cell: 'A1' })],
+      nextCursor: '5000',
+    }));
+    const text = (await history(api)).content[0].text;
+    expect(api.getCompareSheet).toHaveBeenCalledTimes(MAX_LIST_PAGES);
+    expect(text).toContain('Do not report the cell as unchanged');
+    expect(text).not.toContain('No history found');
   });
 
   it('a history with rows of its own does not read the list', async () => {

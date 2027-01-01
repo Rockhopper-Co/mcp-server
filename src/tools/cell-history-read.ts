@@ -32,7 +32,11 @@ import {
   updatingLine,
   type ReadFreshness,
 } from '../ledger-freshness.js';
-import { NO_LIVE_CELL_CHANGE, readLiveCellChange } from '../live-cell-change.js';
+import {
+  NO_LIVE_CELL_CHANGE,
+  noHistoryText,
+  readLiveCellChange,
+} from '../live-cell-change.js';
 import { isNotReady, notReadyToolResult } from '../not-ready.js';
 import {
   billingRefusalCodeOf,
@@ -174,7 +178,6 @@ export async function readCellHistory(
         attribution = a;
       },
     });
-    const freshness = mergeFreshness(fold, served);
 
     // a caller who misspells the sheet the same way in both
     // arguments passed every address check and got "No history found", which
@@ -183,12 +186,16 @@ export async function readCellHistory(
     // came back names the sheet it is on.
     // For the same reason it then asks the change list about the cell: the
     // list can hold a change, not yet in a saved version, that this read
-    // does not.
+    // does not. Not while a fold is pending: the fold rewrites the list, and
+    // `get_unattributed_changes` refuses to read it then.
     let live = NO_LIVE_CELL_CHANGE;
     if (history.length === 0) {
       const file = await assertSheetExistsForFile(api, fileMsId, sheetName);
-      live = await readLiveCellChange(api, file.internalId, sheetName, cell);
+      if (fold.state === 'current') {
+        live = await readLiveCellChange(api, file.internalId, sheetName, cell);
+      }
     }
+    const freshness = mergeFreshness(mergeFreshness(fold, served), live.freshness);
 
     const count = history.length + live.rows.length;
     const summary = live.rows.length
@@ -208,7 +215,7 @@ export async function readCellHistory(
           (count ? `${listed}:\n\n${summary}` : `${listed} so far.`)
         : count
           ? `${listed}:\n\n${summary}`
-          : `No history found for ${cell} on "${sheetName}".`;
+          : noHistoryText(cell, sheetName, live);
     return {
       content: [
         {

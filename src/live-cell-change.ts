@@ -5,6 +5,7 @@ import {
   type AiAttribution,
 } from './ai-attribution.js';
 import { sheetPageRows } from './ledger-changes.js';
+import { CURRENT, bodyIsUpdating, type ReadFreshness } from './ledger-freshness.js';
 import { linksChecked, type LedgerChangeReader } from './ledger-wire.js';
 import type { UnattributedChange } from './types.js';
 
@@ -13,13 +14,25 @@ export interface LiveCellChange {
   rows: UnattributedChange[];
   aiLinksAvailable: boolean;
   aiAttribution: AiAttribution;
+  /** The list's own `ledgerFreshness`: an updating list proves no absence. */
+  freshness: ReadFreshness;
+  /** True when the walk stopped at {@link MAX_LIST_PAGES} without the cell. */
+  listTooLong: boolean;
 }
 
-/** The answer of a read that did not look: the history had rows of its own. */
+/**
+ * Most list pages one call reads, 5,000 cells each. The backend lets a token
+ * make 120 requests a minute, and a sheet can hold more pages than that.
+ */
+export const MAX_LIST_PAGES = 20;
+
+/** The answer of a read that did not look at the list. */
 export const NO_LIVE_CELL_CHANGE: LiveCellChange = {
   rows: [],
   aiLinksAvailable: true,
   aiAttribution: AI_ATTRIBUTION_SHOWN,
+  freshness: CURRENT,
+  listTooLong: false,
 };
 
 /**
@@ -42,11 +55,14 @@ export async function readLiveCellChange(
   const summary = await api.getCompareSummary(enrolledFileInternalId);
   let aiLinksAvailable = linksChecked(summary);
   let aiAttribution = aiAttributionFromBody(summary);
+  let updating = bodyIsUpdating(summary);
   const sheet = summary.sheets.find((s) => s.sheetName === sheetName);
   let rows: UnattributedChange[] = [];
   let cursor: string | undefined;
   let more = sheet !== undefined && sheet.cellChangeCount > 0;
-  while (sheet !== undefined && more && rows.length === 0) {
+  let pages = 0;
+  while (sheet !== undefined && more && rows.length === 0 && pages < MAX_LIST_PAGES) {
+    pages += 1;
     const page = await api.getCompareSheet(
       enrolledFileInternalId,
       sheet.sheetIndex,
@@ -55,11 +71,32 @@ export async function readLiveCellChange(
     );
     aiLinksAvailable &&= linksChecked(page);
     aiAttribution = mergeAiAttribution(aiAttribution, aiAttributionFromBody(page));
+    updating ||= bodyIsUpdating(page);
     rows = sheetPageRows(page).filter(
       (r) => r.changeType === 'cell' && r.cellAddress === cell,
     );
     cursor = page.nextCursor ?? undefined;
     more = cursor !== undefined;
   }
-  return { rows, aiLinksAvailable, aiAttribution };
+  return {
+    rows,
+    aiLinksAvailable,
+    aiAttribution,
+    freshness: updating ? { ...CURRENT, state: 'updating' } : CURRENT,
+    listTooLong: more && rows.length === 0,
+  };
+}
+
+/** The answer when neither read holds the cell. A list cut short proves no absence. */
+export function noHistoryText(
+  cell: string,
+  sheetName: string,
+  live: LiveCellChange,
+): string {
+  return live.listTooLong
+    ? `The history of ${cell} on "${sheetName}" holds no change, but that sheet ` +
+        'has too many unsaved changes to check them all for one cell. Do not ' +
+        'report the cell as unchanged. To look for it, page through ' +
+        '`get_unattributed_changes` with this `sheetName`.'
+    : `No history found for ${cell} on "${sheetName}".`;
 }
