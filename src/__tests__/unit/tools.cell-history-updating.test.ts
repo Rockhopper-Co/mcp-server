@@ -61,6 +61,12 @@ function wired(wire: Wire) {
 
 const cellArgs = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
 
+/** What {@link wired} returns, with the tool's answer typed. */
+interface Wired {
+  handler: (args: typeof cellArgs) => Promise<{ content: Array<{ text: string }> }>;
+  api: ReturnType<typeof createMockApiClient>;
+}
+
 const text = (r: { content: Array<{ text: string }> }) => r.content[0].text;
 
 describe('get_cell_history — an updating history says so (ENG-7243)', () => {
@@ -91,10 +97,10 @@ describe('get_cell_history — an updating history says so (ENG-7243)', () => {
     ['rows, with a fold pending too', ROWS, true],
   ])('names the sheet that is too large to compare: %s', async (_, body, foldPending) => {
     const refused = {
-      ...JSON.parse(UPDATING),
+      ...(JSON.parse(UPDATING) as object),
       refusal: { code: 'sheet_too_large', sheetName: 'Data' },
     };
-    const { handler, api } = wired({
+    const { handler, api }: Wired = wired({
       body,
       headers: { 'X-Ledger-Freshness': JSON.stringify(refused), 'Retry-After': '30' },
     });
