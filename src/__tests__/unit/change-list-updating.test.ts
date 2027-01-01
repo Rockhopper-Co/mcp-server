@@ -5,7 +5,8 @@ import { registerResources } from '../../resources/index.js';
 import { registerTools } from '../../tools/index.js';
 import { DocumentChangesResponseSchema } from '../../zod-schemas.js';
 import { serveLedger, servedCell } from './ledger-mock.js';
-import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
+import { createRecordingServer } from './recording-server.js';
+import { createMockApiClient } from './test-helpers.js';
 
 /**
  * ENG-5898 — the compare and document-changes bodies carry `ledgerFreshness`
@@ -73,30 +74,30 @@ const PARAGRAPH = {
 };
 
 async function tool(api: Api, args: Record<string, unknown> = {}): Promise<string> {
-  const server = createMockMcpServer();
-  registerTools(server as never, api as never);
-  const call = server.registerTool.mock.calls.find(
-    (c) => c[0] === 'get_unattributed_changes',
-  );
-  return (await call?.[2]({ fileMsId: 'file-1', ...args })).content[0].text as string;
+  const recorded = createRecordingServer();
+  registerTools(recorded.server as never, api as never);
+  const answer = await recorded.tool('get_unattributed_changes')({
+    fileMsId: 'file-1',
+    ...args,
+  });
+  return answer.content[0].text;
 }
 
 async function prompt(api: Api, name: string): Promise<string> {
-  const server = createMockMcpServer();
-  registerPrompts(server as never, api as never);
-  const call = server.registerPrompt.mock.calls.find((c) => c[0] === name);
-  return (await call?.[2]({ fileMsId: 'file-1' })).messages[0].content.text as string;
+  const recorded = createRecordingServer();
+  registerPrompts(recorded.server as never, api as never);
+  const answer = await recorded.prompt(name)({ fileMsId: 'file-1' });
+  return answer.messages[0].content.text;
 }
 
 async function resource(api: Api): Promise<Record<string, unknown>> {
-  const server = createMockMcpServer();
-  registerResources(server as never, api as never);
-  const call = server.registerResource.mock.calls.find(
-    (c) => c[0] === 'unattributed-changes',
+  const recorded = createRecordingServer();
+  registerResources(recorded.server as never, api as never);
+  const answer = await recorded.resource('unattributed-changes')(
+    new URL('rockhopper://files/file-1/changes'),
+    { fileMsId: 'file-1' },
   );
-  const uri = new URL('rockhopper://files/file-1/changes');
-  const result = await call?.[3](uri, { fileMsId: 'file-1' });
-  return JSON.parse(result.contents[0].text) as Record<string, unknown>;
+  return JSON.parse(answer.contents[0].text) as Record<string, unknown>;
 }
 
 const OPENING = 'UPDATING — incomplete:';
