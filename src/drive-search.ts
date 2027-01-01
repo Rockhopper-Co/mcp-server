@@ -33,6 +33,7 @@ import {
 import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 import { RockhopperApiError, type ApiClient } from './api-client.js';
 import { GRAPH_LINK_FAILURE } from './graph-link-failure.js';
+import { FIREWALL_REFUSED_CODE } from './plain-refusal.js';
 import type { DriveSearchItem } from './types.js';
 
 /**
@@ -273,6 +274,9 @@ export function classifyDriveSearchFailure(
   error: unknown,
 ): ClassifiedSearchFailure {
   if (error instanceof RockhopperApiError) {
+    if (error.code === FIREWALL_REFUSED_CODE) {
+      return { outcome: 'search_refused', message: error.message };
+    }
     // The npm package and the backend ship on separate clocks and a customer
     // running `npx` picks up `latest` the moment it publishes, so calling a
     // deployment that predates the route is a real case, not a theoretical
