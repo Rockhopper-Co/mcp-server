@@ -626,12 +626,11 @@ describe('MCP in-memory protocol e2e', () => {
     const result = await client.readResource({
       uri: 'rockhopper://files/file-docx/changes',
     });
-    const served = JSON.parse(String((result.contents[0] as { text: string }).text));
+    const body = String((result.contents[0] as { text: string }).text);
+    const served = JSON.parse(body);
     expect(served.rows[0].anchorProviderId).toBe('w14-paraId-7A3B');
     expect(served.rows[0].fromValue).toEqual({ v: 'Net 30 days' });
-    const placed: { rows: { lineCharAddress?: LineCharAddress }[] } = JSON.parse(
-      String((result.contents[0] as { text: string }).text),
-    );
+    const placed: { rows: { lineCharAddress?: LineCharAddress }[] } = JSON.parse(body);
     expect(placed.rows[0]?.lineCharAddress?.to?.start).toEqual({
       line: 415,
       char: 18,
