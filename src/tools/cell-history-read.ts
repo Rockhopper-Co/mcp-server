@@ -44,6 +44,7 @@ import {
   unknownSheetToolResult,
 } from '../sheet-catalogue.js';
 import type { CellHistoryEntry } from '../types.js';
+import { formatVersionId } from '../version-format.js';
 
 /**
  * The sheetName + cellAddress arm of `get_cell_history`, after the address
@@ -83,6 +84,18 @@ function lineInWords(h: CellHistoryEntry, formatted: string): string {
   const words = accountWords(entryAccount(h), h.accountBasis);
   const account = words === null ? '' : ` (${words})`;
   return line.slice(0, -older.length) + PART + cause + account + formatted.slice(lastPart);
+}
+
+/**
+ * A line with its version in the words `get_file_versions` uses. The backend
+ * opens the line with the entry's `versionId`, and a discard's is the negative
+ * marker `v-2.0.0`, which names no version. Only that opening is replaced.
+ */
+function withVersionWords(h: CellHistoryEntry, line: string): string {
+  const opening = `${h.versionId}:`;
+  return line.startsWith(opening)
+    ? `${formatVersionId(h.versionId)}:${line.slice(opening.length)}`
+    : line;
 }
 
 /**
@@ -130,11 +143,11 @@ export function cellHistoryLine(h: CellHistoryEntry): string {
   const ai = aiLinksClause(h.aiLinks);
   const withheld = isWithheldRow(h);
   if (h.formatted) {
-    const line = lineInWords(h, h.formatted);
+    const line = withVersionWords(h, lineInWords(h, h.formatted));
     return `- ${withheld ? withheldFormatted(h, line) : line}${ai}`;
   }
   return (
-    `- Version ${h.versionId}: **${JSON.stringify(h.value)}**` +
+    `- Version ${formatVersionId(h.versionId)}: **${JSON.stringify(h.value)}**` +
     (withheld && h.formula ? ` [${h.formula}]` : '') +
     accountClause(entryAccount(h), h.accountBasis) +
     (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : '') +
