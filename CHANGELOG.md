@@ -21,6 +21,10 @@ All notable changes to this project are documented here. Follows
   `unresolved-comments` prompt and the file-comments and review resources print
   "[2 pictures, open in Rockhopper to see them]" after the text, or alone when the
   comment has no text. The two resources also list each picture's id, type and size.
+- **`search_drive_files` no longer says "The user confirmed"** (ENG-4344). An
+  assistant can fill in the file picker by itself, and the server cannot tell that
+  from a person's choice. Each answer now says what came back, and a pick or
+  a link tells an assistant that answered it to ask the user first. Outcomes are unchanged.
 
 ### Fixed
 

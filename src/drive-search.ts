@@ -59,10 +59,10 @@ export type DriveSearchOutcome =
   | 'candidates'
   /** The search ran and Microsoft returned nothing. */
   | 'no_matches'
-  /** The user picked one; its identifiers are in the result, ready to enroll. */
+  /** One came back as the answer, from a person or not; its identifiers are in the result. */
   | 'confirmed'
   /**
-   * The user read the candidates and said none of them is the file. An
+   * The answer was that none of the candidates is the file. An
    * ANSWER, and the reason it is separate from {@link dismissed}: it means the
    * search itself missed, so trying a different word is the right next move.
    */
@@ -79,7 +79,7 @@ export type DriveSearchOutcome =
    */
   | 'dismissed'
   /**
-   * The user pasted the workbook's own address instead of picking a row.
+   * The answer was the workbook's own address, not a row.
    * The URL is in the result, ready for `enroll_file`.
    */
   | 'link_supplied'
