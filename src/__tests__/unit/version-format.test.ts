@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatVersion, formatVersionId } from '../../version-format.js';
 import { registerTools } from '../../tools/index.js';
 import { registerPrompts } from '../../prompts/index.js';
-import { createRecordingServer } from './recording-server.js';
+import { askServer, mockedClient } from './real-server.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 /**
@@ -124,12 +124,10 @@ describe('get_cell_history names a discard as get_file_versions does (ENG-4351)'
     args: Record<string, unknown>,
     history: unknown[] = [],
   ) => {
-    const recorded = createRecordingServer();
-    const api = createMockApiClient();
+    const api = mockedClient();
     api.getFileVersions.mockResolvedValue([discardSnapshot]);
     api.getCellHistory.mockResolvedValue(history);
-    registerTools(recorded.server as never, api as never, { scope: 'read-write' });
-    return (await recorded.tool(name)(args)).content[0].text;
+    return (await askServer(api).tool(name, args)).text;
   };
   const cell = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
 
