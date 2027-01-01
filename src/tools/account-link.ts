@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
 import {
   ACCOUNT_LINK_PROVIDERS,
+  SAME_ACCOUNT_TEXT,
   connectToolName,
   statusToolName,
   type AccountLinkProvider,
@@ -116,6 +117,7 @@ function registerProviderLinkTools(
               text:
                 `Open this link to connect your ${p.label} account:\n\n` +
                 `${handoff.authorizeUrl}\n\n` +
+                `${SAME_ACCOUNT_TEXT} ` +
                 `The link expires at ${handoff.expiresAt}. ` +
                 (p.readOnlyConsent
                   ? 'Rockhopper asks only to READ your files. '
