@@ -93,6 +93,15 @@ export function describeServerOutcome(
           '`get_file_versions` and `get_cell_history` — there is nothing to ' +
           'wait for.',
       };
+    case 'refused':
+      // `outcomeAfterWrite` answers first when the door says why. This is the
+      // word on its own, which used to read as "sent, check whether it was added".
+      return {
+        outcome: 'conversion_refused',
+        text:
+          `${subject} was not added to Rockhopper${who}. Rockhopper refused ` +
+          'it and nothing was created, so sending it again will not help.',
+      };
     default: {
       // Compile time: a new member of the mirror fails here. Run time: a
       // backend newer than this package can still send a word it has never

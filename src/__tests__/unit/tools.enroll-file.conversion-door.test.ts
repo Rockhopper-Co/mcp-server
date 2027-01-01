@@ -115,6 +115,22 @@ describe("enroll_file reads the door's conversion answer after the write", () =>
     expect(result.content[0].text).toContain('was not added');
   });
 
+  // Defect (ENG-2580): the bare word was answered as no error, with a note that
+  // the file gets a new id once it is converted, which a refused file never is.
+  it('the door answers refused and gives no reason', async () => {
+    const api = createMockApiClient();
+    freshGoogleLink(api);
+    doorAnswers(api, { outcome: 'refused' });
+
+    const result = await handlerFor(api)({ url: GOOGLE_URL, share_with: 'me' });
+
+    expect(payloadOf(result).outcome).toBe('conversion_refused');
+    expect(payloadOf(result).idChangesOnConversion).toBeUndefined();
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('was not added');
+    expect(result.content[0].text).not.toContain('under a new id');
+  });
+
   it("a door that joined a record whose Google id was withheld answers the record's msId", async () => {
     const api = createMockApiClient();
     // Converted by another organization: W6 withholds the converted file from

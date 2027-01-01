@@ -28,6 +28,9 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **`enroll_file` says a file the server refused was not added** (ENG-2580). When the
+  server answered `refused` and gave no reason, the tool reported `enrolled` and asked
+  the assistant to check.
 - **A request the firewall refuses says so in words** (ENG-11428). Text that looks like
   an attack, such as a link with an IP address or "../", could be refused before
   Rockhopper saw it, and the tool printed the refusal's HTML page. It now says what
