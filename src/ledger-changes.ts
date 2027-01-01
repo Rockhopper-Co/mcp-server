@@ -7,8 +7,10 @@ import {
   type PLAN_LOCKED,
 } from './ai-attribution.js';
 import {
-  bodyIsUpdating,
+  CURRENT,
+  bodyFreshness,
   freshnessWireField,
+  mergeFreshness,
   type FreshnessWireField,
 } from './ledger-freshness.js';
 import type { PaginatedUnattributedResponse, UnattributedChange } from './types.js';
@@ -203,14 +205,14 @@ export async function readLedgerPage(
   const rows: UnattributedChange[] = [];
   let aiLinksAvailable = true;
   let aiAttribution: AiAttribution = AI_ATTRIBUTION_SHOWN;
-  let updating = false;
+  let freshness = CURRENT;
   if (cursor) {
     state = decode(cursor);
   } else {
     const summary = await api.getCompareSummary(enrolledFileInternalId);
     aiLinksAvailable = linksChecked(summary);
     aiAttribution = aiAttributionFromBody(summary);
-    updating = bodyIsUpdating(summary);
+    freshness = bodyFreshness(summary);
     const sheets = summary.sheets.filter(
       (s) => s.cellChangeCount + s.rowColumnChangeCount > 0,
     );
@@ -237,7 +239,7 @@ export async function readLedgerPage(
     rows.push(...sheetPageRows(page));
     aiLinksAvailable &&= linksChecked(page);
     aiAttribution = mergeAiAttribution(aiAttribution, aiAttributionFromBody(page));
-    updating ||= bodyIsUpdating(page);
+    freshness = mergeFreshness(freshness, bodyFreshness(page));
     state = page.nextCursor
       ? { ...state, c: page.nextCursor }
       : { ...state, q: state.q.slice(1), c: null };
@@ -250,6 +252,6 @@ export async function readLedgerPage(
     snapshotId: state.s,
     aiLinksAvailable,
     ...aiAttributionWireFields(aiAttribution),
-    ...freshnessWireField(updating),
+    ...freshnessWireField(freshness),
   };
 }

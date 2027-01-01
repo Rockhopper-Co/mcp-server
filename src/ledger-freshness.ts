@@ -39,10 +39,24 @@ export const LedgerFreshnessWireSchema = z
   .object({ state: z.enum(['current', 'updating']) })
   .passthrough();
 
+/**
+ * ENG-5522 — the backend's `refusal` beside an `updating` state: one sheet is too
+ * large to compare, so no wait completes the list. Read apart from the state, so
+ * a refusal this build does not know leaves the answer `updating`.
+ */
+const SheetRefusalWireSchema = z.object({
+  refusal: z.object({
+    code: z.literal('sheet_too_large'),
+    sheetName: z.string().min(1),
+  }),
+});
+
 export interface ReadFreshness {
   state: 'current' | 'updating';
   /** Poll hint: the response's `Retry-After`, else the shared default. */
   retryAfterSeconds: number;
+  /** The sheet that is too large to compare, when that is why. */
+  refusedSheet?: string;
 }
 
 export const CURRENT: ReadFreshness = {
@@ -55,6 +69,18 @@ function retryAfter(headers: { get(name: string): string | null }): number {
   return Number.isFinite(seconds) && seconds > 0
     ? seconds
     : DEFAULT_RETRY_AFTER_SECONDS;
+}
+
+/** A readable `current` is current. Any other value is `updating`. */
+function stateOf(
+  freshness: unknown,
+): Pick<ReadFreshness, 'state' | 'refusedSheet'> {
+  const parsed = LedgerFreshnessWireSchema.safeParse(freshness);
+  if (parsed.success && parsed.data.state === 'current') return { state: 'current' };
+  const refused = SheetRefusalWireSchema.safeParse(freshness);
+  return refused.success
+    ? { state: 'updating', refusedSheet: refused.data.refusal.sheetName }
+    : { state: 'updating' };
 }
 
 /**
@@ -80,15 +106,14 @@ export function freshnessFromHeaders(
 ): ReadFreshness {
   const raw = headers?.get(LEDGER_FRESHNESS_HEADER);
   if (!raw) return CURRENT;
-  let state: ReadFreshness['state'] = 'updating';
+  let freshness: unknown;
   try {
-    const parsed = LedgerFreshnessWireSchema.safeParse(JSON.parse(raw));
-    if (parsed.success && parsed.data.state === 'current') state = 'current';
+    freshness = JSON.parse(raw);
   } catch {
     // Unparseable: the header's presence already says "not current".
-    state = 'updating';
+    freshness = null;
   }
-  return { state, retryAfterSeconds: retryAfter(headers!) };
+  return { ...stateOf(freshness), retryAfterSeconds: retryAfter(headers!) };
 }
 
 /**
@@ -97,32 +122,43 @@ export function freshnessFromHeaders(
  * backend sends none, and a list read from the file itself carries none. Any
  * value but a readable `current` is updating, as for the header.
  */
-export function bodyIsUpdating(body: unknown): boolean {
+export function bodyFreshness(body: unknown): ReadFreshness {
   const freshness =
     typeof body === 'object' && body !== null
       ? (body as { ledgerFreshness?: unknown }).ledgerFreshness
       : undefined;
-  if (freshness === undefined || freshness === null) return false;
-  const parsed = LedgerFreshnessWireSchema.safeParse(freshness);
-  return !(parsed.success && parsed.data.state === 'current');
+  if (freshness === undefined || freshness === null) return CURRENT;
+  return { ...CURRENT, ...stateOf(freshness) };
 }
 
 /**
  * The same answer on a page this client builds from several reads, in the
- * backend's own field so {@link bodyIsUpdating} reads it back. Nothing when
+ * backend's own field so {@link bodyFreshness} reads it back. Nothing when
  * complete, so a complete page keeps its bytes.
  */
 export interface FreshnessWireField {
-  ledgerFreshness?: { state: 'updating' };
+  ledgerFreshness?: {
+    state: 'updating';
+    refusal?: { code: 'sheet_too_large'; sheetName: string };
+  };
 }
-export const freshnessWireField = (updating: boolean): FreshnessWireField =>
-  updating ? { ledgerFreshness: { state: 'updating' } } : {};
+export function freshnessWireField({
+  state,
+  refusedSheet,
+}: ReadFreshness): FreshnessWireField {
+  if (state === 'current') return {};
+  return {
+    ledgerFreshness:
+      refusedSheet === undefined
+        ? { state }
+        : { state, refusal: { code: 'sheet_too_large', sheetName: refusedSheet } },
+  };
+}
 
 /** The UPDATING line of a list whose read was not complete, else null. */
 export function updatingNote(body: unknown, count: number): string | null {
-  return bodyIsUpdating(body)
-    ? updatingLine(count, DEFAULT_RETRY_AFTER_SECONDS)
-    : null;
+  const freshness = bodyFreshness(body);
+  return freshness.state === 'updating' ? updatingLine(count, freshness) : null;
 }
 
 /**
@@ -141,13 +177,17 @@ export function openWithFreshness(
   return claimsNone ? note : `${note}\n\n${text}`;
 }
 
-/** Either source saying `updating` wins; `current` needs both. */
+/**
+ * Either source saying `updating` wins; `current` needs both. A refused sheet is
+ * kept from either: a wait that ends the other's reason does not end that one.
+ */
 export function mergeFreshness(
   a: ReadFreshness,
   b: ReadFreshness,
 ): ReadFreshness {
-  if (a.state === 'updating') return a;
-  return b;
+  const merged = a.state === 'updating' ? a : b;
+  const refusedSheet = a.refusedSheet ?? b.refusedSheet;
+  return refusedSheet === undefined ? merged : { ...merged, refusedSheet };
 }
 
 /**
@@ -188,8 +228,31 @@ export async function foldFreshness(
 /**
  * The line an updating answer OPENS with. `count` rows are printed below it;
  * an empty updating answer says so in the same line rather than as a zero.
+ *
+ * ENG-5522 — with a sheet too large to compare it names the sheet and no retry
+ * interval. The backend refuses the file's whole compare, so the missing changes
+ * can be on any sheet.
  */
-export function updatingLine(count: number, retryAfterSeconds: number): string {
+export function updatingLine(
+  count: number,
+  {
+    retryAfterSeconds,
+    refusedSheet,
+  }: Pick<ReadFreshness, 'retryAfterSeconds' | 'refusedSheet'>,
+): string {
+  if (refusedSheet !== undefined) {
+    const found =
+      count > 0
+        ? `The ${count} change(s) recorded here are listed below.`
+        : 'No change is recorded here.';
+    return (
+      `TOO LARGE TO COMPARE — incomplete: the sheet "${refusedSheet}" is too ` +
+      'large for Rockhopper to compare, so changes anywhere in this workbook ' +
+      `may be missing. ${found} Waiting or retrying will not complete this ` +
+      'list: tell the user which sheet is too large. Do not report this as ' +
+      'the complete history.'
+    );
+  }
   const listed =
     count > 0
       ? `${count} change(s) so far are listed below; more may appear.`

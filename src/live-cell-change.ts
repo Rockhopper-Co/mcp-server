@@ -5,7 +5,12 @@ import {
   type AiAttribution,
 } from './ai-attribution.js';
 import { sheetPageRows } from './ledger-changes.js';
-import { CURRENT, bodyIsUpdating, type ReadFreshness } from './ledger-freshness.js';
+import {
+  CURRENT,
+  bodyFreshness,
+  mergeFreshness,
+  type ReadFreshness,
+} from './ledger-freshness.js';
 import { linksChecked, type LedgerChangeReader } from './ledger-wire.js';
 import type { UnattributedChange } from './types.js';
 
@@ -55,7 +60,7 @@ export async function readLiveCellChange(
   const summary = await api.getCompareSummary(enrolledFileInternalId);
   let aiLinksAvailable = linksChecked(summary);
   let aiAttribution = aiAttributionFromBody(summary);
-  let updating = bodyIsUpdating(summary);
+  let freshness = bodyFreshness(summary);
   const sheet = summary.sheets.find((s) => s.sheetName === sheetName);
   let rows: UnattributedChange[] = [];
   let cursor: string | undefined;
@@ -71,7 +76,7 @@ export async function readLiveCellChange(
     );
     aiLinksAvailable &&= linksChecked(page);
     aiAttribution = mergeAiAttribution(aiAttribution, aiAttributionFromBody(page));
-    updating ||= bodyIsUpdating(page);
+    freshness = mergeFreshness(freshness, bodyFreshness(page));
     rows = sheetPageRows(page).filter(
       (r) => r.changeType === 'cell' && r.cellAddress === cell,
     );
@@ -82,7 +87,7 @@ export async function readLiveCellChange(
     rows,
     aiLinksAvailable,
     aiAttribution,
-    freshness: updating ? { ...CURRENT, state: 'updating' } : CURRENT,
+    freshness,
     listTooLong: more && rows.length === 0,
   };
 }

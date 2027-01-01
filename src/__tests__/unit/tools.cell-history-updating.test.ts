@@ -84,6 +84,28 @@ describe('get_cell_history — an updating history says so (ENG-7243)', () => {
     expect(out.startsWith('UPDATING — incomplete:')).toBe(true);
   });
 
+  // ENG-5522 — a wait does not complete this list, pending fold or not.
+  it.each([
+    ['rows', ROWS, false],
+    ['no rows', [], false],
+    ['rows, with a fold pending too', ROWS, true],
+  ])('names the sheet that is too large to compare: %s', async (_, body, foldPending) => {
+    const refused = {
+      ...JSON.parse(UPDATING),
+      refusal: { code: 'sheet_too_large', sheetName: 'Data' },
+    };
+    const { handler, api } = wired({
+      body,
+      headers: { 'X-Ledger-Freshness': JSON.stringify(refused), 'Retry-After': '30' },
+    });
+    api.getFoldStatus.mockResolvedValue({ foldPending, foldTargetVersionId: 9 });
+    serveLedger(api, []);
+    const out = text(await handler(cellArgs));
+    expect(out.startsWith('TOO LARGE TO COMPARE — incomplete: the sheet "Data"')).toBe(true);
+    expect(out).not.toMatch(/Retry in|still recording|No history found/);
+    expect(out.includes('Version 101')).toBe(body.length > 0);
+  });
+
   it('positive control: an empty list WITHOUT the header is still a real zero', async () => {
     const { handler, api } = wired({ body: [] });
     serveLedger(api, []);
