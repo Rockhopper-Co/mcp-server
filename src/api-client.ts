@@ -10,7 +10,7 @@ import { getCorrelationId, getToolName } from './correlation.js';
 import { pathId } from './path-id.js';
 import { log } from './logger.js';
 import { clientIdentityHeaders } from './client-identity.js';
-import { plainRefusal } from './plain-refusal.js';
+import { plainRefusal, refusalCode } from './plain-refusal.js';
 import { strictFieldsHeaders } from './unknown-fields.js';
 import {
   compareSurfaceHeaders,
@@ -514,7 +514,7 @@ export class ApiClient {
         response.status,
         plainRefusal(response.status, body) ??
           `Rockhopper API ${response.status}: ${response.statusText} — ${body}`,
-        parseErrorField(body, 'code'),
+        refusalCode(response.status, body),
         parseErrorField(body, 'reason'),
         parseErrorField(body, 'message'),
       );

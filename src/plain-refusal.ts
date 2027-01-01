@@ -1,3 +1,4 @@
+import { parseErrorField } from './api-error.js';
 import { updateNeededMessage } from './client-identity.js';
 import { unknownFieldsMessage } from './unknown-fields.js';
 
@@ -10,9 +11,20 @@ const FIREWALL_REFUSED =
   '"localhost", a script tag or "../" can do that. It is not about permissions. ' +
   'Try again with shorter or different words.';
 
-/** ENG-11428: what to say when the load balancer's firewall answered, else null. */
-const firewallMessage = (status: number, body: string): string | null =>
-  status === 403 && IS_HTML_PAGE.test(body) ? FIREWALL_REFUSED : null;
+/**
+ * The code this client gives a firewall refusal, which has none of its own.
+ * Without one a read tool words it as an unknown id (`unknown-id.ts`).
+ */
+export const FIREWALL_REFUSED_CODE = 'firewall_refused';
+
+const isFirewallRefusal = (status: number, body: string): boolean =>
+  status === 403 && IS_HTML_PAGE.test(body);
+
+/** The code in a refusal's body, or the firewall's, else null. */
+export const refusalCode = (status: number, body: string): string | null =>
+  isFirewallRefusal(status, body)
+    ? FIREWALL_REFUSED_CODE
+    : parseErrorField(body, 'code');
 
 /**
  * What to say in place of a raw HTTP error, or null when the raw error is the
@@ -21,4 +33,5 @@ const firewallMessage = (status: number, body: string): string | null =>
 export const plainRefusal = (status: number, body: string): string | null =>
   updateNeededMessage(status, body) ??
   unknownFieldsMessage(body) ??
-  firewallMessage(status, body);
+  // ENG-11428: the load balancer's firewall answered.
+  (isFirewallRefusal(status, body) ? FIREWALL_REFUSED : null);
