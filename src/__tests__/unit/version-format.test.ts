@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatVersion, formatVersionId } from '../../version-format.js';
 import { registerTools } from '../../tools/index.js';
 import { registerPrompts } from '../../prompts/index.js';
+import { createRecordingServer } from './recording-server.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 /**
@@ -118,14 +119,17 @@ describe('get_cell_history names a discard as get_file_versions does (ENG-4351)'
     provenance: 'human_direct',
     aiLinks: [],
   };
-  const tool = async (name: string, args: unknown, history: unknown[] = []) => {
-    const server = createMockMcpServer();
+  const tool = async (
+    name: string,
+    args: Record<string, unknown>,
+    history: unknown[] = [],
+  ) => {
+    const recorded = createRecordingServer();
     const api = createMockApiClient();
     api.getFileVersions.mockResolvedValue([discardSnapshot]);
     api.getCellHistory.mockResolvedValue(history);
-    registerTools(server as any, api as any, { scope: 'read-write' });
-    const call = server.registerTool.mock.calls.find((c) => c[0] === name);
-    return (await call?.[2](args)).content[0].text as string;
+    registerTools(recorded.server as never, api as never, { scope: 'read-write' });
+    return (await recorded.tool(name)(args)).content[0].text;
   };
   const cell = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
 
