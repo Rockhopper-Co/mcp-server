@@ -13,6 +13,7 @@ import {
   type FreshnessWireField,
 } from './ledger-freshness.js';
 import { linksChecked, type LedgerChangeReader } from './ledger-wire.js';
+import { quoted } from './typed-text.js';
 import type { UnattributedChange } from './types.js';
 
 /**
@@ -95,7 +96,7 @@ function decode(cursor: string, sheetName: string): SheetWalk {
     return { m: 'sheet', name: sheetName, s: w.s, i: w.i, c: w.c, k: w.k, n: w.n, t: w.t };
   }
   throw new Error(
-    `Invalid cursor for sheet "${sheetName}": pass the cursor a previous ` +
+    `Invalid cursor for sheet ${quoted(sheetName)}: pass the cursor a previous ` +
       'answer for this same sheet returned, unchanged, or omit it to start ' +
       'from the first page.',
   );

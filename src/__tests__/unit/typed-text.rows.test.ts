@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { cellHistoryUnavailableToolResult } from '../../cell-history-unavailable.js';
 import { formatSpreadsheetChangeRows } from '../../change-row-vocabulary.js';
 import { formatDocumentRow } from '../../document-changes.js';
 import { renderErpLinks } from '../../erp-links.js';
@@ -148,6 +149,12 @@ describe('a row renderer keeps its row on one line', () => {
   ])('%s', (_part, text) => {
     expect(text).toContain(KEPT);
     expect(rowCount(text)).toBe(1);
+  });
+
+  it('a refusal that names a sheet prints no row', () => {
+    const [{ text }] = cellHistoryUnavailableToolResult('A1', TYPED).content;
+    expect(text).toContain(`A1 on "${KEPT}" for this file.`);
+    expect(rowCount(text)).toBe(0);
   });
 });
 
