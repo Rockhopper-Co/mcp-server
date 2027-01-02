@@ -6,6 +6,7 @@ import {
   commentLocation,
   isTaskPanePresentationId,
 } from '../comment-location.js';
+import { oneLine, quoted } from '../typed-text.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 /**
@@ -131,10 +132,12 @@ export function registerWriteCommentTools(
               type: 'text',
               text:
                 `Comment created (id: ${comment.internalId}):\n` +
-                `"${renderMentions(comment.message)}"` +
-                (comment.cellReference
-                  ? ` at ${comment.cellReference}`
-                  : commentLocation(comment)),
+                quoted(renderMentions(comment.message)) +
+                oneLine(
+                  comment.cellReference
+                    ? ` at ${comment.cellReference}`
+                    : commentLocation(comment),
+                ),
             },
           ],
         };
@@ -193,7 +196,9 @@ export function registerWriteCommentTools(
           content: [
             {
               type: 'text',
-              text: `Reply created (id: ${reply.internalId}): "${renderMentions(reply.message)}"`,
+              text:
+                `Reply created (id: ${reply.internalId}): ` +
+                quoted(renderMentions(reply.message)),
             },
           ],
         };

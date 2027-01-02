@@ -16,6 +16,7 @@ import {
   type Candidate,
   type DriveSearchOutcome,
 } from '../drive-search.js';
+import { oneLine, quoted } from '../typed-text.js';
 import { ASK_IF_YOURS, pickedWords } from './drive-search-answer-words.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
@@ -167,7 +168,9 @@ export function toolResult(answer: DriveSearchAnswer) {
  * which wraps instead of truncating.
  */
 export function candidateLabel(candidate: Candidate): string {
-  return `${ENROLLMENT_NOTE[candidate.enrollmentState]} · ${candidate.name}`;
+  return oneLine(
+    `${ENROLLMENT_NOTE[candidate.enrollmentState]} · ${candidate.name}`,
+  );
 }
 
 /**
@@ -199,7 +202,9 @@ const ENROLLMENT_NOTE: Record<Candidate['enrollmentState'], string> = {
 /** The numbered list the user picks from, and the model quotes back. */
 export function renderCandidates(candidates: readonly Candidate[]): string {
   return candidates
-    .map((c, index) => `${index + 1}. **${c.name}** — ${candidateNote(c)}`)
+    .map((c, index) =>
+      oneLine(`${index + 1}. **${c.name}** — ${candidateNote(c)}`),
+    )
     .join('\n');
 }
 
@@ -341,7 +346,7 @@ export function confirmedAnswer(candidate: Candidate) {
         outcome: 'unknown_candidate',
         isError: true,
         text:
-          `"${candidate.name}" cannot be added from this search result. Ask ` +
+          `${quoted(candidate.name)} cannot be added from this search result. Ask ` +
           'the user to open it and paste the address from their browser bar, ' +
           'then call `enroll_file` with that `url`.',
       });
@@ -365,7 +370,7 @@ export function confirmedAnswer(candidate: Candidate) {
       outcome: 'unknown_candidate',
       isError: true,
       text:
-        `"${candidate.name}" cannot be added from this search result. Ask ` +
+        `${quoted(candidate.name)} cannot be added from this search result. Ask ` +
         'the user to open the workbook and paste the address from their ' +
         'browser bar, then call `enroll_file` with that `url`.',
     });

@@ -4,6 +4,7 @@ import type {
   WriteRefusedKey,
 } from './types.js';
 import { refusedBy, refusedSentence, sameEpisode } from './write-refusals.js';
+import { quoted } from './typed-text.js';
 
 /**
  * A version write (create-version or discard) is QUEUED by the backend: the
@@ -103,21 +104,21 @@ export function versionWriteOutcomeText(
     case 'completed': {
       const refused = refusedSentence(outcome.refused);
       return {
-        text: `${done} for "${fileName}".${refused ? ` ${refused}` : ''}`,
+        text: `${done} for ${quoted(fileName)}.${refused ? ` ${refused}` : ''}`,
         isError: false,
       };
     }
     case 'failed': {
       const why = [outcome.reason, outcome.error].filter(Boolean).join(': ');
       return {
-        text: `The ${op} on "${fileName}" failed${why ? `: ${why}` : '.'}`,
+        text: `The ${op} on ${quoted(fileName)} failed${why ? `: ${why}` : '.'}`,
         isError: true,
       };
     }
     case 'superseded':
       return {
         text:
-          `The ${op} on "${fileName}" has finished and another write on the ` +
+          `The ${op} on ${quoted(fileName)} has finished and another write on the ` +
           'file has started since. Call get_file_versions to see the result.',
         isError: false,
       };
@@ -125,7 +126,7 @@ export function versionWriteOutcomeText(
       const why = outcome.reason ? ` (${outcome.reason})` : '';
       return {
         text:
-          `The ${op} on "${fileName}" is still running: ${outcome.status}${why}. ` +
+          `The ${op} on ${quoted(fileName)} is still running: ${outcome.status}${why}. ` +
           'Call get_file_versions in a moment to see whether it landed.',
         isError: false,
       };

@@ -23,6 +23,7 @@ import {
   planExcludesFeatureToolResult,
 } from '../plan-excludes-feature.js';
 import { isUnknownSheet, unknownSheetToolResult } from '../sheet-catalogue.js';
+import { oneLine } from '../typed-text.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 import { formatSheetPage } from './unattributed-sheet-text.js';
 
@@ -195,7 +196,7 @@ export function registerUnattributedChangesTool(
         if (summary.length > 0) {
           const topSheets = summary
             .slice(0, 5)
-            .map((s) => `${s.sheetName} (${s.count})`)
+            .map((s) => `${oneLine(s.sheetName)} (${s.count})`)
             .join(', ');
           lines.push(`Top sheets on this page: ${topSheets}.`);
         }

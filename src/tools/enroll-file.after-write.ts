@@ -8,6 +8,7 @@ import {
   conversionSentence,
   ID_CHANGES_NOTE,
 } from '../enrollment-conversion.text.js';
+import { quoted } from '../typed-text.js';
 import type { QueuedEnrollmentFile } from '../types.js';
 import type { EnrollAnswer } from './enroll-file.contract.js';
 import {
@@ -60,8 +61,8 @@ export function answerAfterWrite(input: {
       callerHasFile: held === 'conversion_pending',
       lead:
         held === 'conversion_pending'
-          ? `"${name || 'That file'}" was sent to Rockhopper${who}.`
-          : `"${name || 'That file'}" was not added.`,
+          ? `${quoted(name || 'That file')} was sent to Rockhopper${who}.`
+          : `${quoted(name || 'That file')} was not added.`,
       detail: { fileMsId: id, name: name || null, ...shared },
     });
   }

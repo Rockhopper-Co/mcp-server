@@ -8,6 +8,7 @@
 import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 import { RockhopperApiError } from './api-client.js';
 import type { EnrollOutcome } from './enrollment.js';
+import { quoted } from './typed-text.js';
 import type { ServerEnrollmentOutcome } from './types.js';
 import { UNKNOWN_FIELDS_CODE } from './unknown-fields.js';
 
@@ -67,7 +68,7 @@ export function describeServerOutcome(
   fileName: string,
   who: string,
 ): { outcome: EnrollOutcome; text: string } {
-  const subject = `"${fileName || 'The workbook'}"`;
+  const subject = quoted(fileName || 'The workbook');
   const background =
     'Rockhopper reads the workbook in the background, so its versions and ' +
     'change history appear shortly — check with `search_files` if the user ' +

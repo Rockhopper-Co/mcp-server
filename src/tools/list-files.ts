@@ -6,6 +6,7 @@ import {
   moreFilesLine,
   PAGED_DESCRIPTION,
 } from '../enrolled-files-page.js';
+import { oneLine } from '../typed-text.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 /**
@@ -98,10 +99,11 @@ export function registerListFilesTool(
         });
         const onPage = nextCursor ? ' on this page' : '';
         const summary = files
-          .map(
-            (f) =>
+          .map((f) =>
+            oneLine(
               `- **${f.name}** (id: ${f.platformId}, type: ${f.fileType})` +
-              (f.hasUncommittedChanges ? ' [uncommitted changes]' : ''),
+                (f.hasUncommittedChanges ? ' [uncommitted changes]' : ''),
+            ),
           )
           .join('\n');
 

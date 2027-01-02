@@ -66,7 +66,7 @@ describe('comment anchors over MCP (in-memory e2e)', () => {
       arguments: { fileMsId: ANCHORED_DOC_FILE },
     });
     expect(JSON.stringify(read.content)).toContain(
-      '**Assistant** [paragraph 1A2B3C4D]: Tighten the indemnity clause',
+      '**Assistant** [paragraph 1A2B3C4D]: "Tighten the indemnity clause"',
     );
   });
 

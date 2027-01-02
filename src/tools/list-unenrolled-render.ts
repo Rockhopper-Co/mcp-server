@@ -2,6 +2,7 @@ import {
   GRAPH_LINK_FAILURE_TEXT,
   graphLinkFailureFrom,
 } from '../graph-link-failure.js';
+import { oneLine } from '../typed-text.js';
 import type {
   DriveInventoryFreshness,
   DriveInventoryItem,
@@ -143,8 +144,8 @@ export function renderFound(
     const previously =
       item.enrollmentState === 'hidden' ? ' [previously removed]' : '';
     return (
-      `- **${item.name}**${where}${modified}${previously}\n` +
-      identityLine(item)
+      oneLine(`- **${item.name}**${where}${modified}${previously}`) +
+      `\n${oneLine(identityLine(item))}`
     );
   });
 

@@ -1,3 +1,5 @@
+import { oneLine, quoted } from './typed-text.js';
+
 /**
  * ENG-8441 — the wire shapes of the ERP record-link routes
  * (`/integrations/erp-links/files/:enrolledFileId`), and the two pure helpers
@@ -112,11 +114,11 @@ export function renderErpLinks(
   }
   const byId = new Map(statuses.data.map((s) => [s.linkId, s]));
   const lines = links.data.map((link) => {
-    const label = link.displayLabel ? `"${link.displayLabel}" ` : '';
-    return (
+    const label = link.displayLabel ? `${quoted(link.displayLabel)} ` : '';
+    return oneLine(
       `- ${label}${link.recordKind}: ${describeKey(link.recordKey)} ` +
-      `(linkId: ${link.linkId}, connectionId: ${link.connectionId}) - ` +
-      describeStatus(byId.get(link.linkId))
+        `(linkId: ${link.linkId}, connectionId: ${link.connectionId}) - ` +
+        describeStatus(byId.get(link.linkId)),
     );
   });
   const more =
