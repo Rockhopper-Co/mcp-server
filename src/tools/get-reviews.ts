@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
 import { readFailureText } from '../unknown-id.js';
 import { displayUserName } from '../user-display-name.js';
+import { oneLine, quoted } from '../typed-text.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 export function registerGetReviewsTool(
@@ -94,10 +95,10 @@ export function registerGetReviewsTool(
             // rendered `Unknown`. Same question, two answers, one of them a
             // string a model reads as a person's name.
             const reviewer = displayUserName(r.requester) ?? 'Unknown';
-            return (
-              `- **${r.subject}** (id: ${r.id}, status: ${r.status})` +
-              ` — requested by ${reviewer} on ${r.createdAt}` +
-              (r.description ? ` — ${r.description}` : '')
+            return oneLine(
+              `- **${quoted(r.subject)}** (id: ${r.id}, status: ${r.status})` +
+                ` — requested by ${reviewer} on ${r.createdAt}` +
+                (r.description ? ` — ${quoted(r.description)}` : ''),
             );
           })
           .join('\n');

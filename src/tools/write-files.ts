@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { quoted } from '../typed-text.js';
 
 import { registerEnrollFileTool } from './enroll-file.js';
 import { registerErpLinkWriteTools } from './erp-links.js';
@@ -45,7 +46,7 @@ export function registerWriteFileTool(
           content: [
             {
               type: 'text',
-              text: `File renamed to "${file.name}" (id: ${file.platformId}).`,
+              text: `File renamed to ${quoted(file.name)} (id: ${file.platformId}).`,
             },
           ],
         };

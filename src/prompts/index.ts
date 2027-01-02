@@ -3,10 +3,11 @@ import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
 import { readFileChanges } from '../file-changes.js';
 import { changeCountLine, changeSummarySection } from './change-sections.js';
-import { commentText } from '../comment-text.js';
+import { quotedCommentText } from '../comment-text.js';
 import { commentLocation } from '../comment-location.js';
 import { formatVersion } from '../version-format.js';
 import { displayUserName } from '../user-display-name.js';
+import { oneLine, quoted } from '../typed-text.js';
 
 export function registerPrompts(server: McpServer, api: ApiClient): void {
   server.registerPrompt(
@@ -33,7 +34,9 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
       const versionSummary = recentVersions
         .map(
           (v) =>
-            `- ${formatVersion(v)}: ${v.description || 'No description'} (${v.createdAt})`,
+            `- ${formatVersion(v)}: ` +
+            (v.description ? quoted(v.description) : 'No description') +
+            ` (${v.createdAt})`,
         )
         .join('\n');
 
@@ -44,7 +47,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
             content: {
               type: 'text' as const,
               text:
-                `Summarize the recent activity on the file "${file.name}".\n\n` +
+                `Summarize the recent activity on the file ${quoted(file.name)}.\n\n` +
                 `## Recent Versions (last ${recentVersions.length} of ${versions.length})\n${versionSummary}\n\n` +
                 `${changeSummarySection(changes)}\n\n` +
                 `Provide a concise summary of what has changed recently, which accounts the changes were saved under, and any notable patterns.`,
@@ -75,7 +78,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
         ? reviews
             .map(
               (r) =>
-                `- "${r.subject}" (status: ${r.status}, id: ${r.id})` +
+                `- ${quoted(r.subject)} (status: ${r.status}, id: ${r.id})` +
                 // ENG-4384 — the twin of the `get_reviews` expression, and
                 // the reason the helper is shared rather than copied. The
                 // segment is still OMITTED for a genuinely absent requester;
@@ -83,9 +86,9 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
                 // because dropping the segment there would state that nobody
                 // asked for the review — a different falsehood.
                 (r.requester
-                  ? ` — requested by ${displayUserName(r.requester) ?? 'Unknown'}`
+                  ? ` — requested by ${oneLine(displayUserName(r.requester) ?? 'Unknown')}`
                   : '') +
-                (r.description ? `\n  Description: ${r.description}` : ''),
+                (r.description ? `\n  Description: ${quoted(r.description)}` : ''),
             )
             .join('\n')
         : 'No reviews found for the latest version.';
@@ -97,7 +100,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
             content: {
               type: 'text' as const,
               text:
-                `Show me the status of all review requests for "${file.name}".\n\n` +
+                `Show me the status of all review requests for ${quoted(file.name)}.\n\n` +
                 `## Reviews on Latest Version\n${reviewSummary}\n\n` +
                 `Summarize the review status: how many are pending, approved, or need attention?`,
             },
@@ -129,9 +132,10 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
               const author = c.authorName || c.authorEmail || 'Unknown';
               const cell = commentLocation(c, file.fileType);
               const replyCount = c.replies?.length || 0;
-              return (
-                `- **${author}**${cell}: "${commentText(c)}" (${c.createdAt})` +
-                (replyCount ? ` — ${replyCount} replies` : '')
+              return oneLine(
+                `- **${author}**${cell}: ${quotedCommentText(c)}` +
+                  ` (${c.createdAt})` +
+                  (replyCount ? ` — ${replyCount} replies` : ''),
               );
             })
             .join('\n')
@@ -144,7 +148,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
             content: {
               type: 'text' as const,
               text:
-                `List all unresolved comments on "${file.name}" that need follow-up.\n\n` +
+                `List all unresolved comments on ${quoted(file.name)} that need follow-up.\n\n` +
                 `## Unresolved Comments (${unresolved.length} of ${comments.length} total)\n${commentSummary}\n\n` +
                 `Prioritize these comments by urgency and suggest next steps for each.`,
             },
@@ -200,7 +204,7 @@ export function registerPrompts(server: McpServer, api: ApiClient): void {
             content: {
               type: 'text' as const,
               text:
-                `Give me a comprehensive overview of "${file.name}".\n\n` +
+                `Give me a comprehensive overview of ${quoted(file.name)}.\n\n` +
                 `## File Info\n` +
                 `- Type: ${file.fileType}\n` +
                 `- Platform ID: ${file.platformId}\n` +

@@ -16,6 +16,7 @@ import {
   classifySmartsheetEnrollment,
   enrolledSheetIds,
 } from '../smartsheet-discovery.js';
+import { quoted } from '../typed-text.js';
 import type { EnrollmentInfo, EnrollmentState, FileProvider } from '../types.js';
 import type { EnrollAnswer } from './enroll-file.contract.js';
 
@@ -229,7 +230,7 @@ export function answerBeforeWrite(
       return {
         outcome: 'already_enrolled',
         text: withConversion(
-          `"${name}" is already in Rockhopper — nothing to do. Its ` +
+          `${quoted(name)} is already in Rockhopper — nothing to do. Its ` +
             'versions and history are available through `get_file_versions` ' +
             'and `get_cell_history`.',
         ),
@@ -240,7 +241,7 @@ export function answerBeforeWrite(
       return {
         outcome: 'restore_confirmation_required',
         text: withConversion(
-          `"${name || 'That workbook'}" was previously removed from ` +
+          `${quoted(name || 'That workbook')} was previously removed from ` +
             "Rockhopper's file lists. Its versions, comments and history were " +
             'kept. Ask the user whether they want it restored, and if they do, ' +
             'call `enroll_file` again with the same arguments plus ' +
@@ -254,8 +255,8 @@ export function answerBeforeWrite(
         ...context,
         lead:
           known === 'conversion_pending'
-            ? `"${name || 'That file'}" is not tracked yet.`
-            : `"${name || 'That file'}" was not added.`,
+            ? `${quoted(name || 'That file')} is not tracked yet.`
+            : `${quoted(name || 'That file')} was not added.`,
         // Nothing was added, so there is no id to warn about.
         detail: { fileMsId: id, name: name || null },
       });

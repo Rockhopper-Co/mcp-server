@@ -101,7 +101,7 @@ const resource = (api: ApiClient, uri: string) =>
 describe('get_file_comments', () => {
   it('prints the pictures after the text', async () => {
     expect(await toolText(serving(withPictures))).toContain(
-      `**Ada**: See the totals ${TWO} — ${AT} (id: 201)`,
+      `**Ada**: "See the totals" ${TWO} — ${AT} (id: 201)`,
     );
   });
 
@@ -121,23 +121,23 @@ describe('get_file_comments', () => {
     ['no field, from an older backend', {}],
   ])('prints no picture line for %s', async (_name, over) => {
     expect(await toolText(serving(comment(over)))).toContain(
-      `**Ada**: See the totals — ${AT} (id: 201)`,
+      `**Ada**: "See the totals" — ${AT} (id: 201)`,
     );
   });
 
-  it.each(EMPTY)('prints nothing for no text and %s', async (_name, over) => {
-    expect(await toolText(serving(comment(over)))).toContain(`**Ada**:  — ${AT} (id: 201)`);
+  it.each(EMPTY)('prints empty quotes for no text and %s', async (_name, over) => {
+    expect(await toolText(serving(comment(over)))).toContain(`**Ada**: "" — ${AT} (id: 201)`);
   });
 });
 
 describe('the unresolved-comments prompt', () => {
   it('prints the pictures after the text, and alone when there is none', async () => {
     const text = await promptText(serving(withPictures, picturesAlone));
-    expect(text).toContain(`"See the totals ${TWO}" (${AT})`);
-    expect(text).toContain(`"${TWO}" (${AT})`);
+    expect(text).toContain(`"See the totals" ${TWO} (${AT})`);
+    expect(text).toContain(`**Ada**: ${TWO} (${AT})`);
   });
 
-  it.each(EMPTY)('prints nothing for no text and %s', async (_name, over) => {
+  it.each(EMPTY)('prints empty quotes for no text and %s', async (_name, over) => {
     expect(await promptText(serving(comment(over)))).toContain(`**Ada**: "" (${AT})`);
   });
 });

@@ -6,6 +6,7 @@ import {
 } from './not-ready.js';
 import { billingRefusalCodeOf } from './billing-refusal.js';
 import { isRateLimited } from './rate-limit.js';
+import { quoted } from './typed-text.js';
 
 /**
  * ENG-7243 — "is the history I am about to print complete?", for the two
@@ -251,7 +252,7 @@ export function updatingLine(
         ? `The ${count} change(s) recorded here are listed below.`
         : 'No change is recorded here.';
     return (
-      `TOO LARGE TO COMPARE — incomplete: the sheet "${refusedSheet}" is too ` +
+      `TOO LARGE TO COMPARE — incomplete: the sheet ${quoted(refusedSheet)} is too ` +
       'large for Rockhopper to compare, so changes anywhere in this workbook ' +
       `may be missing. ${found} Waiting or retrying will not complete this ` +
       'list: tell the user which sheet is too large. Do not report this as ' +

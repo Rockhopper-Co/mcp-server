@@ -143,11 +143,6 @@
     },
     {
       "rule": "exports",
-      "file": "src/tools/drive-search.contract.ts",
-      "anchor": "renderCandidates"
-    },
-    {
-      "rule": "exports",
       "file": "src/tools/get-cell-history.ts",
       "anchor": "getCellHistoryInputSchema"
     },

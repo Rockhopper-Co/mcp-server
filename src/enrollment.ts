@@ -13,6 +13,7 @@
  */
 
 import type { RockhopperId, Team, UserSummary } from './types.js';
+import { oneLine } from './typed-text.js';
 
 /**
  * Every answer `enroll_file` can give, as a value a model can branch on
@@ -209,7 +210,7 @@ export async function resolveTeamShareTargets(
     return true;
   }).length;
 
-  const teamLabel = team.name ? `the ${team.name} team` : 'your team';
+  const teamLabel = team.name ? `the ${oneLine(team.name)} team` : 'your team';
 
   if (targets.length === 0) {
     // A DIFFERENT REFUSAL, not a reworded one. The remedy is not "enrol
