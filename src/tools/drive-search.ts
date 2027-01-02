@@ -29,6 +29,7 @@ import {
   smartsheetQueryProblem,
   withNotice,
 } from '../smartsheet-discovery.js';
+import { connectPrompt } from './connect-prompt.js';
 import {
   BUDGET_EXHAUSTED_TEXT,
   DECLINE_CHOICE,
@@ -40,7 +41,6 @@ import {
   confirmationForm,
   confirmationPrompt,
   confirmedAnswer,
-  connectPrompt,
   declinedAnswer,
   dismissedAnswer,
   linkSuppliedAnswer,

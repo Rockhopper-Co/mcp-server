@@ -15,6 +15,10 @@ All notable changes to this project are documented here. Follows
 
 ### Changed
 
+- **A connect link says which browser to finish it in** (ENG-11439). `connect_microsoft`,
+  `connect_google`, `connect_smartsheet` and `search_drive_files` print, beside the link,
+  that it must be opened in a browser signed in to the same Rockhopper account, because
+  Rockhopper refuses the connection for any other account.
 - **A change names the account it was saved under, and no longer says "by" that name.**
   A name on a change does not say whether a person or AI made it. Change rows and
   cell history now read "saved under Dana Lee's account" (or "account: Dana Lee"
@@ -35,6 +39,9 @@ All notable changes to this project are documented here. Follows
 
 ### Fixed
 
+- **`enroll_file` says a file the server refused was not added** (ENG-2580). When the
+  server answered `refused` and gave no reason, the tool reported `enrolled` and asked
+  the assistant to check.
 - **A request the firewall refuses says so in words** (ENG-11428). Text that looks like
   an attack, such as a link with an IP address or "../", could be refused before
   Rockhopper saw it, and the tool printed the refusal's HTML page. It now says what

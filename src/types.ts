@@ -312,18 +312,15 @@ export interface DriveInventoryResponse {
  * `EnrollmentOutcome` rather than imported: this package ships to customers
  * over npm and cannot depend on the backend tree.
  *
- * The mirror is the whole risk. A value added on the server is invisible here
- * until someone edits this line, and until then it arrives as a string this
- * union says cannot exist. That is survivable ONLY because every read of it is
- * an exhaustive switch with a `never` arm — see `describeServerOutcome` — so
- * the moment this union grows a member, every reader fails to compile instead
- * of dropping the new value into an `else`. That is ENG-2580's defect, and the
- * `never` arm is the only defence available without a shared package.
+ * ENG-2580 — so it is kept by hand: backend `enrollment-contract.spec.ts` fails on
+ * a new word and names this file as one to change. Every read is an exhaustive
+ * switch with a `never` arm (`describeServerOutcome`), which then stops compiling.
  */
 export type ServerEnrollmentOutcome =
   | 'enrolled'
   | 'restored'
-  | 'already_enrolled';
+  | 'already_enrolled'
+  | 'refused';
 
 /** One file's outcome on an enroll response. */
 export interface QueuedEnrollmentFile {
