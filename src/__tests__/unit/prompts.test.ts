@@ -127,7 +127,7 @@ describe('pending-reviews prompt rendering', () => {
 
     expect(text).toContain('"Q3 assumptions" (status: PENDING, id: 77)');
     expect(text).toContain('requested by Grace Hopper');
-    expect(text).toContain('Description: Check the growth rate');
+    expect(text).toContain('Description: "Check the growth rate"');
   });
 
   /** Both optional arms absent — neither may print `undefined` at a customer. */

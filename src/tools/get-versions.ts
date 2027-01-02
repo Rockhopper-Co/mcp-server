@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
 import { readFailureText } from '../unknown-id.js';
 import { formatVersion } from '../version-format.js';
+import { oneLine, quoted } from '../typed-text.js';
 import {
   assertEnrollmentComplete,
   isNotReady,
@@ -60,17 +61,17 @@ export function registerGetVersionsTool(
             ]
               .filter(Boolean)
               .join(', ');
-            return (
+            return oneLine(
               `- **${ver}** (id: ${v.internalId}) — ${v.createdAt}` +
-              (v.description ? ` — ${v.description}` : '') +
-              // ENG-2603 — prefer the resolved name; fall back to the
-              // platform id only when the backend could not resolve one.
-              // A uuid answers "who changed this" with something no human
-              // recognises and no model can use.
-              (v.byUserName ?? v.byUserPlatformId
-                ? ` — by ${v.byUserName ?? v.byUserPlatformId}`
-                : '') +
-              (flags ? ` [${flags}]` : '')
+                (v.description ? ` — ${quoted(v.description)}` : '') +
+                // ENG-2603 — prefer the resolved name; fall back to the
+                // platform id only when the backend could not resolve one.
+                // A uuid answers "who changed this" with something no human
+                // recognises and no model can use.
+                (v.byUserName ?? v.byUserPlatformId
+                  ? ` — by ${v.byUserName ?? v.byUserPlatformId}`
+                  : '') +
+                (flags ? ` [${flags}]` : ''),
             );
           })
           .join('\n');

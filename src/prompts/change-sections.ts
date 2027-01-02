@@ -7,6 +7,7 @@ import {
   type FileChangesRead,
 } from '../file-changes.js';
 import { bodyFreshness, openWithFreshness } from '../ledger-freshness.js';
+import { quoted } from '../typed-text.js';
 
 /**
  * ENG-6431 — the prompts' own formatting of the shared change read. Documents
@@ -56,7 +57,7 @@ function countNote(body: unknown): string {
   const why =
     refusedSheet === undefined
       ? 'Rockhopper is still recording changes to this file'
-      : `The sheet "${refusedSheet}" is too large to compare, and waiting will not change that`;
+      : `The sheet ${quoted(refusedSheet)} is too large to compare, and waiting will not change that`;
   return (
     ` so far. ${why}: do not report this as the full count, or a zero as no ` +
     'changes.'

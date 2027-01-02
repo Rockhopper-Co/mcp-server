@@ -1,21 +1,36 @@
 import { renderMentions } from './mentions.js';
 import type { FileChat } from './types.js';
+import { quoted } from './typed-text.js';
+
+type CommentBody = Pick<FileChat, 'message' | 'pictures'>;
 
 /**
- * A comment's text as it leaves this server: mentions as names, then a line
- * saying how many pictures it has. The pictures are not served here, and a
- * comment that is only pictures has no text, so without the line it reads as
- * empty.
+ * How many pictures a comment has, or nothing. The pictures are not served
+ * here, and a comment that is only pictures has no text, so without this it
+ * reads as empty.
  */
-export function commentText(c: Pick<FileChat, 'message' | 'pictures'>): string {
-  const text = renderMentions(c.message);
+function pictureNote(c: CommentBody): string {
   const count = c.pictures?.length ?? 0;
-  if (count === 0) return text;
-  const note =
-    count === 1
-      ? '[1 picture, open in Rockhopper to see it]'
-      : `[${count} pictures, open in Rockhopper to see them]`;
-  return text ? `${text} ${note}` : note;
+  if (count === 0) return '';
+  return count === 1
+    ? '[1 picture, open in Rockhopper to see it]'
+    : `[${count} pictures, open in Rockhopper to see them]`;
+}
+
+/** A comment's text for a JSON field: mentions as names, then its pictures. */
+function commentText(c: CommentBody): string {
+  return [renderMentions(c.message), pictureNote(c)].filter(Boolean).join(' ');
+}
+
+/**
+ * The same for a line of an answer. The person's text is one quoted value, and
+ * the picture note, which is the server's own, stands outside the quotes.
+ */
+export function quotedCommentText(c: CommentBody): string {
+  const text = renderMentions(c.message);
+  const note = pictureNote(c);
+  if (!text && note) return note;
+  return [quoted(text), note].filter(Boolean).join(' ');
 }
 
 /**

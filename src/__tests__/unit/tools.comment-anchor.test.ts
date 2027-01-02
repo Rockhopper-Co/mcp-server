@@ -184,8 +184,8 @@ describe('comment location (read)', () => {
     api.getFileComments.mockResolvedValue([paragraph, shape]);
     const text = (await toolHandler(api, 'get_file_comments')({ fileMsId: 'd' }))
       .content[0].text;
-    expect(text).toContain('**Alice** [paragraph 1A2B3C4D]: on a paragraph');
-    expect(text).toContain('**Alice** [shape slide:256/shape:7]: on a shape');
+    expect(text).toContain('**Alice** [paragraph 1A2B3C4D]: "on a paragraph"');
+    expect(text).toContain('**Alice** [shape slide:256/shape:7]: "on a shape"');
   });
 
   it('the unresolved-comments prompt prints the same location', async () => {

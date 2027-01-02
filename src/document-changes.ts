@@ -36,6 +36,7 @@ import {
   documentSide,
 } from './change-row-vocabulary.js';
 import type { DocumentChangeRow, DocumentChangesResponse } from './types.js';
+import { oneLine, quoted } from './typed-text.js';
 
 export {
   changeModelForFileType,
@@ -103,7 +104,7 @@ export function documentChangesUnavailableToolResult(ctx: {
     fileMsId: ctx.fileMsId,
     declineReason: ctx.declineReason ?? null,
   };
-  const subject = ctx.fileName ? `"${ctx.fileName}"` : 'this file';
+  const subject = ctx.fileName ? quoted(ctx.fileName) : 'this file';
   return {
     content: [
       {
@@ -162,10 +163,10 @@ export function formatDocumentRow(row: DocumentChangeRow): string {
   const when = row.occurredAt ?? row.firstObservedAt;
   const capped = row.truncated ? ' [text shortened]' : '';
   const label = documentChangeLabel(row.changeKind, row.anchorProviderId);
-  return (
+  return oneLine(
     `- **${where}**${label ? ` (${label})` : ''}: ` +
-    `${rowSides(row, documentChangeWord(row.changeKind))}` +
-    `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`
+      `${rowSides(row, documentChangeWord(row.changeKind))}` +
+      `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`,
   );
 }
 
@@ -189,7 +190,7 @@ export function formatDocumentChanges(
     aiAttributionSuffix(aiAttributionFromBody(response)) +
     accountNoteSuffix(response.rows.map(documentRowAccount));
   const scope =
-    `Changes to "${fileName}" since the last saved version ` +
+    `Changes to ${quoted(fileName)} since the last saved version ` +
     `(${response.windowStart}).`;
   if (response.rows.length === 0) {
     // An honest zero: the window WAS served, and it was empty. The window is

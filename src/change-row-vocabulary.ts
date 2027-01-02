@@ -21,6 +21,7 @@ import {
   UNCAPTURED_SIDE,
 } from './cell-side.js';
 import type { AiLink } from './types.js';
+import { oneLine } from './typed-text.js';
 
 // The two side words live with the cell sides (ENG-5876); re-exported here,
 // where every surface already reads them.
@@ -276,7 +277,10 @@ export function formatSpreadsheetChangeRows(
       const account = accountClause(rowAccount(c), c.accountBasis);
       const at = c.createdAt ? ` — ${c.createdAt}` : '';
       const ai = aiLinksClause(c.aiLinks);
-      return `- **${c.sheetName}!${c.cellAddress}**${label}${tail}${account}${ai}${at}`;
+      // A formula and a sheet's name can hold line breaks.
+      return oneLine(
+        `- **${c.sheetName}!${c.cellAddress}**${label}${tail}${account}${ai}${at}`,
+      );
     })
     .join('\n');
 }

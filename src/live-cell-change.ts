@@ -13,6 +13,7 @@ import {
 } from './ledger-freshness.js';
 import { linksChecked, type LedgerChangeReader } from './ledger-wire.js';
 import type { UnattributedChange } from './types.js';
+import { quoted } from './typed-text.js';
 
 /** One cell's rows in the change list, and what their read could not check. */
 export interface LiveCellChange {
@@ -99,9 +100,9 @@ export function noHistoryText(
   live: LiveCellChange,
 ): string {
   return live.listTooLong
-    ? `The history of ${cell} on "${sheetName}" holds no change, but that sheet ` +
+    ? `The history of ${cell} on ${quoted(sheetName)} holds no change, but that sheet ` +
         'has too many unsaved changes to check them all for one cell. Do not ' +
         'report the cell as unchanged. To look for it, page through ' +
         '`get_unattributed_changes` with this `sheetName`.'
-    : `No history found for ${cell} on "${sheetName}".`;
+    : `No history found for ${cell} on ${quoted(sheetName)}.`;
 }

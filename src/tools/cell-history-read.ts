@@ -53,6 +53,7 @@ import {
 } from '../sheet-catalogue.js';
 import type { CellHistoryEntry } from '../types.js';
 import { formatVersionId } from '../version-format.js';
+import { oneLine, quoted } from '../typed-text.js';
 
 /**
  * The sheetName + cellAddress arm of `get_cell_history`, after the address
@@ -152,14 +153,14 @@ export function cellHistoryLine(h: CellHistoryEntry): string {
   const withheld = isWithheldRow(h);
   if (h.formatted) {
     const line = withVersionWords(h, lineInWords(h, h.formatted));
-    return `- ${withheld ? withheldFormatted(h, line) : line}${ai}`;
+    return oneLine(`- ${withheld ? withheldFormatted(h, line) : line}${ai}`);
   }
-  return (
+  return oneLine(
     `- Version ${formatVersionId(h.versionId)}: **${JSON.stringify(h.value)}**` +
-    (withheld && h.formula ? ` [${h.formula}]` : '') +
-    accountClause(entryAccount(h), h.accountBasis) +
-    (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : '') +
-    `${ai} — ${h.changedAt}`
+      (withheld && h.formula ? ` [${h.formula}]` : '') +
+      accountClause(entryAccount(h), h.accountBasis) +
+      (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : '') +
+      `${ai} — ${h.changedAt}`,
   );
 }
 
@@ -218,7 +219,7 @@ export async function readCellHistory(
     // Render the normalized cell, so the qualified and bare forms of one
     // address answer identically rather than merely equivalently.
     const listed =
-      `Cell ${cell} on "${sheetName}" — ${count} change(s)` +
+      `Cell ${cell} on ${quoted(sheetName)} — ${count} change(s)` +
       (live.rows.length ? ', not in a saved version yet' : '');
     // never "No history found" while updating: that sentence is a
     // positive claim about the cell, and an updating zero is not one.

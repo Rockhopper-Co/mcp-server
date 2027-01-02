@@ -509,7 +509,7 @@ describe('get_file_comments rendering arms', () => {
       fileMsId: 'file-1',
     })).content[0].text;
 
-    expect(text).toContain('**Alice**: file-level');
+    expect(text).toContain('**Alice**: "file-level"');
     expect(text).not.toContain('[null]');
   });
 
@@ -615,9 +615,9 @@ describe('get_reviews rendering arms', () => {
     const text = (await readHandler(api, 'get_reviews')({ versionId: 101 }))
       .content[0].text;
 
-    expect(text).toContain('**Please review v1** (id: 500, status: PENDING)');
+    expect(text).toContain('**"Please review v1"** (id: 500, status: PENDING)');
     expect(text).toContain('requested by Grace Hopper');
-    expect(text).toContain('— Growth rate looks high');
+    expect(text).toContain('— "Growth rate looks high"');
   });
 
   it('says Unknown for a review with no requester and prints no dangling description', async () => {
