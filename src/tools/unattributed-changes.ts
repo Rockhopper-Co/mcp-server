@@ -17,6 +17,7 @@ import {
 } from '../change-row-vocabulary.js';
 import { fileChangesUnavailableText, readFileChanges } from '../file-changes.js';
 import { openWithFreshness } from '../ledger-freshness.js';
+import { LINE_PLACE_HELP } from '../line-place.js';
 import { CHANGE_ROWS_PER_ANSWER } from '../ledger-sheet-page.js';
 import {
   isPlanExcludesFeature,
@@ -49,6 +50,7 @@ export function registerUnattributedChangesTool(
         'paragraph changes; a deck answers with shape changes, each naming ' +
         'the slide it is on; a Markdown or text file answers with paragraph ' +
         'changes; a JSON or XML file answers with field changes. ' +
+        LINE_PLACE_HELP +
         // ENG-5876 — both modes are capped and paged; sheet mode was not.
         'Two modes for a workbook: (1) provide `sheetName` for the changes ' +
         'on a single worksheet; (2) omit `sheetName` for the file-wide view. ' +
