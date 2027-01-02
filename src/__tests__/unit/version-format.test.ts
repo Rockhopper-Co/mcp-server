@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { formatVersion } from '../../version-format.js';
+import { formatVersion, formatVersionId } from '../../version-format.js';
 import { registerTools } from '../../tools/index.js';
 import { registerPrompts } from '../../prompts/index.js';
+import { askServer, mockedClient } from './real-server.js';
 import { createMockApiClient, createMockMcpServer } from './test-helpers.js';
 
 /**
@@ -80,6 +81,85 @@ describe('formatVersion (ENG-2750)', () => {
     expect(
       formatVersion({ majorVersion: -2, minorVersion: -0, patchVersion: -0 }),
     ).toBe('discard of v2.0.0');
+  });
+});
+
+describe('a discard of a 0.x version (ENG-4351)', () => {
+  /** A negated zero is zero, so the sign is only on a later part. */
+  it('is named as a discard', () => {
+    expect(
+      formatVersion({ majorVersion: 0, minorVersion: -5, patchVersion: 0 }),
+    ).toBe('discard of v0.5.0');
+    expect(
+      formatVersion({ majorVersion: 0, minorVersion: 0, patchVersion: -3 }),
+    ).toBe('discard of v0.0.3');
+  });
+});
+
+describe('formatVersionId (ENG-4351)', () => {
+  it.each([
+    ['v-2.0.0', 'discard of v2.0.0'],
+    ['v-1.-3.-2', 'discard of v1.3.2'],
+    ['v0.-5.0', 'discard of v0.5.0'],
+    ['v2.3.1', 'v2.3.1'],
+    ['uncommitted', 'uncommitted'],
+    ['101', '101'],
+  ])('reads %s as %s', (versionId, words) => {
+    expect(formatVersionId(versionId)).toBe(words);
+  });
+});
+
+describe('get_cell_history names a discard as get_file_versions does (ENG-4351)', () => {
+  const AT = '2026-09-03T00:00:00.000Z';
+  const entry = {
+    versionId: 'v-2.0.0',
+    value: 'v-2.0.0: kept',
+    changedBy: null,
+    changedAt: AT,
+    provenance: 'human_direct',
+    aiLinks: [],
+  };
+  const tool = async (
+    name: string,
+    args: Record<string, unknown>,
+    history: unknown[] = [],
+  ) => {
+    const api = mockedClient();
+    api.getFileVersions.mockResolvedValue([discardSnapshot]);
+    api.getCellHistory.mockResolvedValue(history);
+    return (await askServer(api).tool(name, args)).text;
+  };
+  const cell = { fileMsId: 'file-1', sheetName: 'Sheet1', cellAddress: 'A1' };
+
+  it('prints one label for the discard in both tools', async () => {
+    const versions = await tool('get_file_versions', { fileMsId: 'file-1' });
+    const label = /\*\*(.+?)\*\*/.exec(versions)?.[1];
+    expect(label).toBe('discard of v2.0.0');
+    const history = await tool('get_cell_history', cell, [
+      { ...entry, formatted: `v-2.0.0: 7 — edited directly — ${AT}` },
+    ]);
+    expect(history).toContain(`- ${label}: 7 — edited directly — ${AT}`);
+    expect(history).not.toContain('v-2.0.0');
+  });
+
+  it('leaves the same text inside the cell value as it is', async () => {
+    const history = await tool('get_cell_history', cell, [
+      { ...entry, formatted: `v-2.0.0: "v-2.0.0: kept" — edited directly — ${AT}` },
+    ]);
+    expect(history).toContain('- discard of v2.0.0: "v-2.0.0: kept" — ');
+  });
+
+  it('names it on an older backend that sends no ready line', async () => {
+    const history = await tool('get_cell_history', cell, [{ ...entry, value: 7 }]);
+    expect(history).toContain('- Version discard of v2.0.0: **7**');
+  });
+
+  it('keeps an ordinary version', async () => {
+    const history = await tool('get_cell_history', cell, [
+      { ...entry, versionId: 'v2.0.0', formatted: `v2.0.0: 7 — edited directly — ${AT}` },
+    ]);
+    expect(history).toContain('- v2.0.0: 7 — ');
+    expect(history).not.toContain('discard');
   });
 });
 

@@ -74,6 +74,8 @@ export interface CompareSummary {
   aiAttribution?: string;
   /** When the withholding began (ISO); null withholds every change. */
   lockedFrom?: string | null;
+  /** `updating` while the list is behind the file; absent is complete. */
+  ledgerFreshness?: { state: string };
 }
 
 /** A `rowColumnChanges` bucket → the legacy row's `changeType`. */
@@ -96,6 +98,8 @@ export interface CompareSheetPage {
   aiAttribution?: string;
   /** As {@link CompareSummary.lockedFrom}. */
   lockedFrom?: string | null;
+  /** As {@link CompareSummary.ledgerFreshness}. */
+  ledgerFreshness?: { state: string };
 }
 
 /**

@@ -36,6 +36,7 @@ interface Step {
 }
 interface Workflow {
   name?: string;
+  'run-name'?: string;
   on?: Record<string, unknown>;
   permissions?: Record<string, string>;
   concurrency?: { group: string; 'cancel-in-progress': boolean };
@@ -316,6 +317,7 @@ function lookup(path: string, ctx: JobContext): string {
   const p = path.split('.');
   if (p[0] === 'secrets' && p.length === 2) return ctx.secrets[p[1]] ?? '';
   if (p[0] === 'github' && p.length === 2) return ctx.github[p[1]] ?? '';
+  if (path === 'github.event.workflow_run.run_number') return ctx.github.publishedRun ?? '';
   if (p[0] === 'steps' && p[2] === 'outputs' && p.length === 4)
     return ctx.steps[p[1]]?.outputs[p[3]] ?? '';
   throw new Error(
@@ -386,6 +388,7 @@ function runJob(
     secrets: { PACKAGE_SYNC_APP_ID: '123', PACKAGE_SYNC_PRIVATE_KEY: 'pem' },
     github: {
       event_name: eventName,
+      publishedRun: eventName === 'workflow_run' ? PUBLISHED_RUN : '', // as on GitHub
       server_url: 'https://github.com',
       repository: 'Rockhopper-Co/mcp-server',
       run_id: '99',
@@ -449,7 +452,7 @@ const PENDING = 'Is a bump actually pending';
 
 const OLD = '2.1.1-staging.2786a25';
 const NEW = '2.1.30-staging.368e439';
-// The retry is exercised without ten real sleeps; see the step's own comment.
+const PUBLISHED_RUN = '30'; // the run that published NEW: its number is NEW's patch
 const fastPoll = { POLL_ATTEMPTS: '3', POLL_SLEEP: '0' };
 
 describe('bump-gateway.yml — a publish reaches the gateway immediately', () => {
@@ -494,6 +497,9 @@ describe('bump-gateway.yml — a publish reaches the gateway immediately', () =>
     // …and the pairing that stops the guard being a blanket refusal: the cron
     // and a dispatch carry no workflow_run payload and must still run.
     expect(guard).toContain("github.event_name != 'workflow_run'");
+    // A dry run publishes nothing, so there is no version to wait for (ENG-7358).
+    expect(guard).toContain("github.event.workflow_run.display_title == 'Dry run'");
+    expect(publish['run-name']).toContain("inputs.dry_run && 'Dry run'");
   });
 
   it('coalesces ten promotions into one run instead of queueing ten', () => {
@@ -565,7 +571,7 @@ describe('the credential preflight fails loudly and names what is missing', () =
 describe('resolving the staging dist-tag', () => {
   it('takes the published version on the cron path with a single read', () => {
     const tree = makeGatewayTree(OLD);
-    const r = runStep(RESOLVE, tree, { EXPECT_CHANGE: 'false', FAKE_STAGING_SEQ: NEW });
+    const r = runStep(RESOLVE, tree, { PUBLISHED_RUN: '', FAKE_STAGING_SEQ: NEW });
     expect(r.code).toBe(0);
     expect(r.outputs.version).toBe(NEW);
     expect(readFileSync(join(tree, '.view_calls'), 'utf8').trim()).toBe('1');
@@ -576,7 +582,7 @@ describe('resolving the staging dist-tag', () => {
     // walk a STABLE version into the gateway's dev under the banner of a
     // staging bump.
     const r = runStep(RESOLVE, makeGatewayTree(OLD), {
-      EXPECT_CHANGE: 'false',
+      PUBLISHED_RUN: '',
       FAKE_STAGING_SEQ: '',
     });
     expect(r.code).toBe(1);
@@ -585,49 +591,43 @@ describe('resolving the staging dist-tag', () => {
   });
 
   it('refuses an unreachable registry too — silence is not a measurement', () => {
-    const r = runStep(RESOLVE, makeGatewayTree(OLD), { ...fastPoll, EXPECT_CHANGE: 'true' });
+    const r = runStep(RESOLVE, makeGatewayTree(OLD), { ...fastPoll, PUBLISHED_RUN });
     expect(r.code).toBe(1);
     expect(r.log).toContain('::error::');
   });
 
   it('waits out registry propagation on the immediate path', () => {
-    // The race the daily cron never had: `workflow_run` fires the instant the
-    // publish job ends, and npm's read path can still be answering the old
-    // dist-tag. Without the wait this resolves the version already pinned,
-    // finds nothing pending and exits green — a silent stall.
+    // ENG-7358: no POLL_ATTEMPTS, so the real limit is under test. Red at 10.
     const tree = makeGatewayTree(OLD);
     const r = runStep(RESOLVE, tree, {
-      ...fastPoll,
-      EXPECT_CHANGE: 'true',
-      FAKE_STAGING_SEQ: `${OLD},${OLD},${NEW}`,
+      POLL_SLEEP: '0',
+      PUBLISHED_RUN,
+      FAKE_STAGING_SEQ: [...Array.from({ length: 39 }, () => OLD), NEW].join(','),
     });
     expect(r.code).toBe(0);
     expect(r.outputs.version).toBe(NEW);
-    expect(readFileSync(join(tree, '.view_calls'), 'utf8').trim()).toBe('3');
-    expect(r.log).not.toContain('::warning::');
+    expect(readFileSync(join(tree, '.view_calls'), 'utf8').trim()).toBe('40');
   });
 
-  it('warns, rather than lying, when a publish completed and the tag never moved', () => {
+  // The version the gateway pins, and an older one that it never took.
+  it.each([OLD, '2.1.29-staging.1111111'])('fails when npm still shows %s after a publish', (shown) => {
     const r = runStep(RESOLVE, makeGatewayTree(OLD), {
       ...fastPoll,
-      EXPECT_CHANGE: 'true',
-      FAKE_STAGING_SEQ: `${OLD},${OLD},${OLD}`,
+      PUBLISHED_RUN,
+      FAKE_STAGING_SEQ: `${shown},${shown},${shown}`,
     });
-    expect(r.code).toBe(0);
-    expect(r.outputs.version).toBe(OLD);
-    expect(r.log).toContain('::warning::');
+    expect(r.code).toBe(1);
+    expect(r.outputs.version).toBeUndefined();
+    expect(r.log).toContain(`::error::Publish run ${PUBLISHED_RUN} finished`);
   });
 
-  it('does NOT warn on the cron when nothing has changed — that is the steady state', () => {
-    // The pairing for the warning above. A warning on every quiet cron run is
-    // noise, and noise is how a real one gets ignored.
+  it('passes on the cron when nothing has changed — that is the steady state', () => {
     const r = runStep(RESOLVE, makeGatewayTree(OLD), {
-      EXPECT_CHANGE: 'false',
+      PUBLISHED_RUN: '',
       FAKE_STAGING_SEQ: OLD,
     });
     expect(r.code).toBe(0);
     expect(r.outputs.version).toBe(OLD);
-    expect(r.log).not.toContain('::warning::');
   });
 });
 

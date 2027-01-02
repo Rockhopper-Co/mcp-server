@@ -8,6 +8,7 @@ import {
   conversionSentence,
   ID_CHANGES_NOTE,
 } from '../enrollment-conversion.text.js';
+import { quoted } from '../typed-text.js';
 import type { QueuedEnrollmentFile } from '../types.js';
 import type { EnrollAnswer } from './enroll-file.contract.js';
 import {
@@ -60,8 +61,8 @@ export function answerAfterWrite(input: {
       callerHasFile: held === 'conversion_pending',
       lead:
         held === 'conversion_pending'
-          ? `"${name || 'That file'}" was sent to Rockhopper${who}.`
-          : `"${name || 'That file'}" was not added.`,
+          ? `${quoted(name || 'That file')} was sent to Rockhopper${who}.`
+          : `${quoted(name || 'That file')} was not added.`,
       detail: { fileMsId: id, name: name || null, ...shared },
     });
   }
@@ -71,9 +72,14 @@ export function answerAfterWrite(input: {
     name,
     who,
   );
-  const changes = idChangesOnConversion(target, fields.conversion, id);
+  // ENG-2580: `refused` with no reason given is still an error, and no later
+  // conversion will give the file a new id.
+  const refused = outcome === 'conversion_refused';
+  const changes =
+    !refused && idChangesOnConversion(target, fields.conversion, id);
   return {
     outcome,
+    ...(refused ? { isError: true } : {}),
     text: [text, conversionSentence(fields, context), changes ? ID_CHANGES_NOTE : '']
       .filter(Boolean)
       .join(' '),

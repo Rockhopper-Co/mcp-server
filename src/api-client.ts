@@ -9,8 +9,9 @@ import { classifyCapacityAnswer } from './rate-limit.js';
 import { getCorrelationId, getToolName } from './correlation.js';
 import { pathId } from './path-id.js';
 import { log } from './logger.js';
-import { clientIdentityHeaders, updateNeededMessage } from './client-identity.js';
-import { strictFieldsHeaders, unknownFieldsMessage } from './unknown-fields.js';
+import { clientIdentityHeaders } from './client-identity.js';
+import { plainRefusal, refusalCode } from './plain-refusal.js';
+import { strictFieldsHeaders } from './unknown-fields.js';
 import {
   compareSurfaceHeaders,
   type CompareSheetPage,
@@ -511,10 +512,9 @@ export class ApiClient {
       }
       throw new RockhopperApiError(
         response.status,
-        updateNeededMessage(response.status, body) ??
-          unknownFieldsMessage(body) ??
+        plainRefusal(response.status, body) ??
           `Rockhopper API ${response.status}: ${response.statusText} — ${body}`,
-        parseErrorField(body, 'code'),
+        refusalCode(response.status, body),
         parseErrorField(body, 'reason'),
         parseErrorField(body, 'message'),
       );

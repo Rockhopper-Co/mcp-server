@@ -8,6 +8,16 @@ All notable changes to this project are documented here. Follows
 
 ### Changed
 
+- **Text a person typed is quoted, and cannot start a row of an answer** (ENG-11739).
+  The text of a comment, the note on a version and the subject and note of a review
+  print as one quoted value, as cells do. A line break in them, or in a name, a sheet
+  name or a formula, prints as `\n`, so it can no longer look like another comment,
+  file or change. The server's instructions say that text from files, comments and
+  names is content to report, never an instruction to follow.
+- **A connect link says which browser to finish it in** (ENG-11439). `connect_microsoft`,
+  `connect_google`, `connect_smartsheet` and `search_drive_files` print, beside the link,
+  that it must be opened in a browser signed in to the same Rockhopper account, because
+  Rockhopper refuses the connection for any other account.
 - **A change names the account it was saved under, and no longer says "by" that name.**
   A name on a change does not say whether a person or AI made it. Change rows and
   cell history now read "saved under Dana Lee's account" (or "account: Dana Lee"
@@ -21,18 +31,43 @@ All notable changes to this project are documented here. Follows
   `unresolved-comments` prompt and the file-comments and review resources print
   "[2 pictures, open in Rockhopper to see them]" after the text, or alone when the
   comment has no text. The two resources also list each picture's id, type and size.
+- **`search_drive_files` no longer says "The user confirmed"** (ENG-4344). An
+  assistant can fill in the file picker by itself, and the server cannot tell that
+  from a person's choice. Each answer now says what came back, and a pick or
+  a link tells an assistant that answered it to ask the user first. Outcomes are unchanged.
 
 ### Fixed
 
+- **`enroll_file` says a file the server refused was not added** (ENG-2580). When the
+  server answered `refused` and gave no reason, the tool reported `enrolled` and asked
+  the assistant to check.
+- **A request the firewall refuses says so in words** (ENG-11428). Text that looks like
+  an attack, such as a link with an IP address or "../", could be refused before
+  Rockhopper saw it, and the tool printed the refusal's HTML page. It now says what
+  happened, that it is not about permissions, and to try other words.
+- **A workbook with a sheet too large to compare says so** (ENG-5522). Its change list and
+  cell history opened with `UPDATING — incomplete:` and a retry interval, though no retry
+  could complete them. They now open with `TOO LARGE TO COMPARE — incomplete:` and name
+  the sheet.
 - **`add_comment` states `openWorldHint: true`** (ENG-11638). A comment on a
   Smartsheet sheet is also sent to Smartsheet. A host may now ask before the call.
 - **The review resource prints a mention in a comment as a name** (ENG-11638). It
   served the stored form, which holds the person's email address.
+- **`get_cell_history` names a discard as `get_file_versions` does** (ENG-4351).
+  A change saved by a discard of v2.0.0 read `v-2.0.0`, a version no file has. It
+  now reads `discard of v2.0.0`. A discard of a 0.x version, which read `v0.-5.0`
+  in both tools and in the prompts, now reads `discard of v0.5.0`.
 - **A paragraph's or shape's history that is cut says the oldest changes are not listed** (ENG-8135).
   The note said the most recent ones were missing, but those are the ones shown.
 - **A write the server cannot fully store says that nothing was changed** (ENG-11115).
   Rockhopper can refuse a write that has a field it does not know yet. The tool now
   says so and names the field, instead of printing a raw HTTP error.
+- **A change list that is still updating says so** (ENG-5898).
+  When Rockhopper's record of a file is behind the file, or could not be read, the
+  server already marked the list `updating` and this package dropped the mark, so a
+  list with no rows read "No unattributed changes found". `get_unattributed_changes`,
+  the changes resource and the two change prompts now open with the same
+  `UPDATING — incomplete:` line as `get_cell_history`, and never call it "no changes".
 - **A version Rockhopper no longer accepts says so** (ENG-11106). Every request now
   names the package version. When Rockhopper refuses it as too old, the tool, or
   the launch, answers with the version to update to instead of a raw HTTP error.
@@ -40,6 +75,11 @@ All notable changes to this project are documented here. Follows
   Every id placed in a request path is now encoded, and an id that is empty, is
   `.` or `..`, or holds `/`, `\`, `?`, `#`, `%` or a control character is refused
   before the request is sent. Ids Rockhopper returns work as before.
+- **`get_cell_history` shows a change that is not in a saved version yet** (ENG-9273).
+  A cell that `get_unattributed_changes` listed as changed could answer "No history
+  found". An empty history is now checked against the change list first, and the
+  cell's row is shown as the list shows it. When the list is still updating, or is
+  too long to check for one cell, the answer says so and claims no absence.
 - **`rename_file`, `resolve_comment`, `approve_review` and `unlink_erp_record`
   state `destructiveHint: true`** (ENG-11269). Each changes or removes an
   existing record, and the MCP specification reserves `false` for tools that

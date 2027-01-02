@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
+import { quoted } from '../typed-text.js';
 import type { ToolAnnotations } from './tool-annotations.js';
 
 /**
@@ -122,7 +123,7 @@ export function registerWriteReviewTools(
               type: 'text',
               text:
                 `Review request created (id: ${review.id}):\n` +
-                `Subject: "${review.subject}"\n` +
+                `Subject: ${quoted(review.subject)}\n` +
                 `Status: ${review.status}\n` +
                 `Assigned to ${reviewerIds.length} reviewer(s)`,
             },
@@ -174,7 +175,7 @@ export function registerWriteReviewTools(
               type: 'text',
               text:
                 `Review ${review.id} approved.` +
-                (notes ? ` Notes: "${notes}"` : ''),
+                (notes ? ` Notes: ${quoted(notes)}` : ''),
             },
           ],
         };
@@ -237,7 +238,7 @@ export function registerWriteReviewTools(
               type: 'text',
               text:
                 `Review ${cancelled.id} cancelled.\n` +
-                `Subject: "${cancelled.subject}"`,
+                `Subject: ${quoted(cancelled.subject)}`,
             },
           ],
         };

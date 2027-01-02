@@ -6,6 +6,7 @@ import {
   isSmartsheetConnectRequired,
   isSmartsheetOrgConnectorRequired,
 } from '../smartsheet-discovery.js';
+import { oneLine } from '../typed-text.js';
 import type {
   SmartsheetBrowseItem,
   SmartsheetBrowseParent,
@@ -55,7 +56,7 @@ export function smartsheetParentProblem(
 function containerLine(item: SmartsheetBrowseItem): string {
   const kind = item.kind === 'workspace' ? 'workspace' : 'folder';
   return (
-    `- [${kind}] **${item.name}**\n` +
+    `- [${kind}] **${oneLine(item.name)}**\n` +
     `  open it with parentType="${kind}", parentId="${item.id}"`
   );
 }
@@ -89,7 +90,9 @@ function render(
     open.length
       ? `${open.length} sheet(s) not yet in Rockhopper:`
       : 'No sheets here are missing from Rockhopper.',
-    ...open.map((s) => `- **${s.name}**\n${smartsheetIdentityLine(s.id)}`),
+    ...open.map(
+      (s) => `- **${oneLine(s.name)}**\n${smartsheetIdentityLine(s.id)}`,
+    ),
   ];
   const added = sheets.length - open.length;
   if (added > 0) {

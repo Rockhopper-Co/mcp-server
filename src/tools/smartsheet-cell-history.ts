@@ -27,6 +27,7 @@ import {
   planExcludesFeatureToolResult,
 } from '../plan-excludes-feature.js';
 import { SMARTSHEET_FILE_TYPE } from '../smartsheet-discovery.js';
+import { oneLine } from '../typed-text.js';
 import type {
   SmartsheetCellHistory,
   SmartsheetCellHistoryEntry,
@@ -92,11 +93,11 @@ function entryText(entry: SmartsheetCellHistoryEntry): string {
     : '';
   const withheld = isPlanLocked(entry.provenance) || isPlanLocked(entry.actorKind);
   const source = isPlanLocked(entry.provenance) ? 'source not shown' : causeWords(entry.provenance);
-  return (
+  return oneLine(
     `- ${when}: ${valueText(entry.fromValue)} -> ${valueText(entry.toValue)}` +
-    ` — ${source}, ${actorText(entry)}` +
-    ` (attribution ${entry.attributionConfidence})${coalesced}` +
-    (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : '')
+      ` — ${source}, ${actorText(entry)}` +
+      ` (attribution ${entry.attributionConfidence})${coalesced}` +
+      (withheld ? ` — ${PLAN_LOCKED_ROW_MARK}` : ''),
   );
 }
 
@@ -124,7 +125,7 @@ function formatSmartsheetBody(
     : [];
   if (updating) {
     return [
-      updatingLine(n, updating.retryAfterSeconds),
+      updatingLine(n, updating),
       '',
       `${subject} — ${n} change(s) so far, oldest first${n ? ':' : '.'}`,
       ...(n ? ['', rows] : []),

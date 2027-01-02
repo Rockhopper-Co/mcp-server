@@ -6,6 +6,7 @@
  */
 
 import type { EnrollmentConversionFields } from './enrollment-conversion.js';
+import { quoted } from './typed-text.js';
 
 /** Who the sentence is for, because the next step depends on it. */
 export interface SentenceContext {
@@ -82,7 +83,7 @@ export function conversionSentence(
         'Rockhopper converted this Office file to ' +
         (convertedFile
           ? `${TRACKED_AS[convertedFile.fileType] ?? 'a Google file'}, ` +
-            `"${convertedFile.name}" (id ${convertedFile.platformId}), `
+            `${quoted(convertedFile.name)} (id ${convertedFile.platformId}), `
           : 'Google format ') +
         'and tracks that Google file. The original in Google Drive is ' +
         'unchanged and is not tracked; use the `fileMsId` in this answer ' +

@@ -1,6 +1,7 @@
 import { RockhopperApiError, type ApiClient } from './api-client.js';
 import type { DriveSearchOutcome } from './drive-search.js';
 import type { EnrollOutcome } from './enrollment.js';
+import { FIREWALL_REFUSED_CODE } from './plain-refusal.js';
 import type { SmartsheetBrowseItem } from './smartsheet-types.js';
 import type { DriveSearchItem, EnrollmentState } from './types.js';
 
@@ -184,6 +185,9 @@ export function classifySmartsheetFailure(error: unknown): SmartsheetFailure {
         outcome: 'search_refused',
         message: SMARTSHEET_ORG_CONNECTOR_TEXT,
       };
+    }
+    if (error.code === FIREWALL_REFUSED_CODE) {
+      return { outcome: 'search_refused', message: error.message };
     }
     if (error.status === 404) {
       return {

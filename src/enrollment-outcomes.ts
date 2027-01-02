@@ -8,6 +8,7 @@
 import { ADMIN_CONSENT_STEPS } from './admin-consent-steps.js';
 import { RockhopperApiError } from './api-client.js';
 import type { EnrollOutcome } from './enrollment.js';
+import { quoted } from './typed-text.js';
 import type { ServerEnrollmentOutcome } from './types.js';
 import { UNKNOWN_FIELDS_CODE } from './unknown-fields.js';
 
@@ -67,7 +68,7 @@ export function describeServerOutcome(
   fileName: string,
   who: string,
 ): { outcome: EnrollOutcome; text: string } {
-  const subject = `"${fileName || 'The workbook'}"`;
+  const subject = quoted(fileName || 'The workbook');
   const background =
     'Rockhopper reads the workbook in the background, so its versions and ' +
     'change history appear shortly — check with `search_files` if the user ' +
@@ -92,6 +93,15 @@ export function describeServerOutcome(
           'Its versions and history are available now through ' +
           '`get_file_versions` and `get_cell_history` — there is nothing to ' +
           'wait for.',
+      };
+    case 'refused':
+      // `outcomeAfterWrite` answers first when the door says why. This is the
+      // word on its own, which used to read as "sent, check whether it was added".
+      return {
+        outcome: 'conversion_refused',
+        text:
+          `${subject} was not added to Rockhopper${who}. Rockhopper refused ` +
+          'it and nothing was created, so sending it again will not help.',
       };
     default: {
       // Compile time: a new member of the mirror fails here. Run time: a

@@ -48,6 +48,7 @@
 import { changeModelForFileType, type KnownFileType } from './document-changes.js';
 import { isDefinitiveRejection } from './not-ready.js';
 import { sheetNamesAgree } from './tools/cell-address.js';
+import { quoted } from './typed-text.js';
 
 /** Why a sheet-scoped answer is being refused instead of served empty. */
 export type UnknownSheetReason =
@@ -166,7 +167,7 @@ function describeSheets(sheets: readonly string[]): string {
  */
 export function unknownSheetToolResult(err: unknown): UnknownSheetToolResult {
   const e = unwrap(err);
-  const inFile = e.fileName ? ` in "${e.fileName}"` : '';
+  const inFile = e.fileName ? ` in ${quoted(e.fileName)}` : '';
   const doNot =
     `Do NOT say there are no changes on that sheet, that it is unchanged, ` +
     `or that its history is empty — none of that is known.\n`;
@@ -371,10 +372,9 @@ export async function assertSheetExists(
  * {@link assertSheetExists} for a caller that holds only a `platformId`.
  *
  * `get_cell_history` is that caller: it never fetches the file, so it pays the
- * id hop too — and, like the catalogue read itself, ONLY on the empty path.
- * `get_unattributed_changes` already has the file in hand (ENG-5397 fetches it
- * unconditionally to route on type) and calls {@link assertSheetExists}
- * directly.
+ * id hop too — and, like the catalogue read itself, ONLY on the empty path. The
+ * file is returned, so what the caller reads next needs no second hop.
+ * `get_unattributed_changes` has the file and calls {@link assertSheetExists}.
  */
 export async function assertSheetExistsForFile(
   api: SheetCatalogueApi & {
@@ -382,7 +382,7 @@ export async function assertSheetExistsForFile(
   },
   fileMsId: string,
   sheetName: string,
-): Promise<void> {
+): Promise<SheetCatalogueFile> {
   let file: SheetCatalogueFile;
   try {
     file = await api.getEnrolledFile(fileMsId);
@@ -394,4 +394,5 @@ export async function assertSheetExistsForFile(
     });
   }
   await assertSheetExists(api, file, sheetName);
+  return file;
 }

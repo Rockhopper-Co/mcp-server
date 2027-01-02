@@ -28,6 +28,7 @@ import {
   type ConvertedFile,
 } from './enrollment-conversion.js';
 import { log } from './logger.js';
+import { quoted } from './typed-text.js';
 
 /**
  * `ApiClient` methods whose first argument is the file id a tool was given.
@@ -85,7 +86,7 @@ export class ConvertedOriginalError extends RockhopperApiError {
       refused.status,
       'That id names an Office file in Google Drive that Rockhopper ' +
         `converted to Google format. Rockhopper now tracks it as ` +
-        `"${convertedFile.name}" (${convertedFile.fileType}), id ` +
+        `${quoted(convertedFile.name)} (${convertedFile.fileType}), id ` +
         `${convertedFile.platformId}: call again with that id. The original ` +
         'in Google Drive is unchanged and is not tracked. Nothing was changed.',
       refused.code,

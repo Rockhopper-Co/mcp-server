@@ -6,6 +6,8 @@ import {
   fileChangesUnavailableText,
   type FileChangesRead,
 } from '../file-changes.js';
+import { bodyFreshness, openWithFreshness } from '../ledger-freshness.js';
+import { quoted } from '../typed-text.js';
 
 /**
  * ENG-6431 — the prompts' own formatting of the shared change read. Documents
@@ -30,7 +32,12 @@ export function changeSummarySection(read: FileChangesRead): string {
       // so a structural row (a sheet moved, a row inserted) is NAMED rather
       // than printed as a raw cell edit.
       const shown = rows.slice(0, 20);
-      const body = rows.length ? formatSpreadsheetChangeRows(shown) : 'None';
+      const body = openWithFreshness(
+        read.kind === 'spreadsheet' ? read.page : read,
+        rows.length,
+        rows.length ? formatSpreadsheetChangeRows(shown) : 'None',
+        rows.length === 0,
+      );
       // The documents' renderer appends both notes itself.
       const attribution =
         read.kind === 'spreadsheet'
@@ -43,6 +50,20 @@ export function changeSummarySection(read: FileChangesRead): string {
   }
 }
 
+/** What a count says beside itself while the ledger is behind the file. */
+function countNote(body: unknown): string {
+  const { state, refusedSheet } = bodyFreshness(body);
+  if (state === 'current') return '';
+  const why =
+    refusedSheet === undefined
+      ? 'Rockhopper is still recording changes to this file'
+      : `The sheet ${quoted(refusedSheet)} is too large to compare, and waiting will not change that`;
+  return (
+    ` so far. ${why}: do not report this as the full count, or a zero as no ` +
+    'changes.'
+  );
+}
+
 /** The single-line change count of `file-overview`. */
 export function changeCountLine(read: FileChangesRead): string {
   switch (read.kind) {
@@ -50,12 +71,15 @@ export function changeCountLine(read: FileChangesRead): string {
       return `## Unattributed Changes: unavailable\n${fileChangesUnavailableText(read)}`;
     case 'document':
       // A truncated window is a LOWER bound, and says so.
-      return read.response.truncated
-        ? `## Unattributed Changes: more than ${read.response.rows.length}`
-        : `## Unattributed Changes: ${read.response.rows.length}`;
+      return (
+        (read.response.truncated
+          ? `## Unattributed Changes: more than ${read.response.rows.length}`
+          : `## Unattributed Changes: ${read.response.rows.length}`) +
+        countNote(read.response)
+      );
     case 'spreadsheet':
-      return `## Unattributed Changes: ${read.page.totalCount}`;
+      return `## Unattributed Changes: ${read.page.totalCount}${countNote(read.page)}`;
     case 'spreadsheet_sheet':
-      return `## Unattributed Changes: ${read.totalCount}`;
+      return `## Unattributed Changes: ${read.totalCount}${countNote(read)}`;
   }
 }

@@ -103,6 +103,10 @@ export function registerGetCellHistoryTool(
         'so far. That list is partial: more may appear, so never report it ' +
         'as the complete history, and never read an UPDATING answer with no ' +
         'rows as "no changes"; retry after the stated interval. ' +
+        // ENG-5522 — the one partial list that no retry completes.
+        'An answer that OPENS with "TOO LARGE TO COMPARE — incomplete:" is ' +
+        'partial too, but retrying will not complete it: tell the user which ' +
+        'sheet is too large. ' +
         'Answers CHANGE_HISTORY_NOT_READY (isError) when Rockhopper cannot ' +
         'serve rows yet. That is NOT an empty history — nothing is known yet; ' +
         'retry after the stated interval and never report an absence of ' +
@@ -145,7 +149,7 @@ export function registerGetCellHistoryTool(
         'means existence could not be checked. Re-send with a name from the ' +
         'answer rather than reporting that the cell never changed. ' +
         'An empty result WITHOUT one of those answers and without the ' +
-        'UPDATING line is a real answer ' +
+        'UPDATING or TOO LARGE TO COMPARE line is a real answer ' +
         'about ONE CELL on a sheet that exists: no change to that cell is ' +
         'recorded. It says nothing about the rest of the file, and it is ' +
         'never grounds for saying the file is unchanged.',

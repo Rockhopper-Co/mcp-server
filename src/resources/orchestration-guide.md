@@ -48,14 +48,14 @@ Most users cannot produce a link on request. `search_drive_files` looks across t
 The two steps are one flow and the middle one is not optional:
 
 1. `search_drive_files({ query: "Q3 forecast" })` — or `scope: "recent"` when the user cannot remember the name.
-2. **Show the candidates and ask which one they meant.** Quote the names; never choose for them, and never report a file as already enrolled because one result looked similar — that specific mistake is why this tool exists. Call `search_drive_files` again with their `confirm_index` and the `confirm_token` from that answer. Some clients render the question themselves; either way, one comes back confirmed.
+2. **Show the candidates and ask which one they meant.** Quote the names; never choose for them, and never report a file as already enrolled because one result looked similar — that specific mistake is why this tool exists. Call `search_drive_files` again with their `confirm_index` and the `confirm_token` from that answer. Some clients render the question themselves; either way, one comes back as `confirmed`. That means an answer came back, not that a person gave it: never answer the question for the user.
 3. Pass the `driveMsId` + `msId` the confirmation returned to `enroll_file`, which then asks who may see the file.
 
 Only files that came back from the search can be confirmed. A pick that names anything else answers `unknown_candidate` and adds nothing.
 
-**`declined` and `dismissed` are not the same answer.** `declined` means the user read the candidates and said none of them is the file — the search missed, so try a different word. `dismissed` means the prompt closed without them answering it: they have told you nothing, so do **not** search again and do not treat it as a rejection. List the candidates in the conversation yourself, ask which one they meant, and say they can paste the workbook's link instead.
+**`declined` and `dismissed` are not the same answer.** `declined` means the answer was that none of the candidates is the file — the search missed, so try a different word. `dismissed` means the prompt closed without an answer: nothing is known yet, so do **not** search again and do not treat it as a rejection. List the candidates in the conversation yourself, ask which one they meant, and say they can paste the workbook's link instead.
 
-**`link_supplied`** means the user pasted the workbook's own address rather than picking a row. Call `enroll_file` with that `url` alone — no `driveMsId`, no `msId`.
+**`link_supplied`** means the answer was the workbook's own address rather than a row. Call `enroll_file` with that `url` alone — no `driveMsId`, no `msId`.
 
 **Searching is capped per session.** A fixed number of searches, after which `search_limit_reached` is the only answer and waiting does not restore it. Search deliberately — two or three well-chosen queries, not a browse. If the cap is reached, ask the user for the workbook link and use `enroll_file` directly.
 
@@ -122,11 +122,19 @@ is clean — none of that is known on any of these answers.
 
 ### `UPDATING — incomplete:` — a partial history, never the whole one
 
-While Rockhopper is still recording changes to a file, `get_cell_history` serves the
-changes recorded so far and OPENS its answer with `UPDATING — incomplete:`, naming a
-retry interval. The list is partial: more may appear. Never report it as the complete
-history, and never read an UPDATING answer with no rows as "no changes" — retry after the
-stated interval. An answer without that line is complete.
+While Rockhopper is still recording changes to a file, `get_cell_history` and
+`get_unattributed_changes` serve the changes recorded so far and OPEN their answer with
+`UPDATING — incomplete:`, naming a retry interval. The `rockhopper://files/{id}/changes`
+resource says it in `updatingNote`. The list is partial: more may appear. Never report it
+as the complete history, and never read an UPDATING answer with no rows as "no changes" —
+retry after the stated interval. An answer with neither this line nor the next is complete.
+
+### `TOO LARGE TO COMPARE — incomplete:` — a partial history that waiting does not complete
+
+One sheet of the workbook is too large for Rockhopper to compare, so changes anywhere in the
+workbook may be missing. The same tools, the resource's `updatingNote` and the change prompts
+name the sheet. Tell the user which sheet it is. Do not retry, do not ask them to wait, and
+never report the list as complete or a list with no rows as "no changes".
 
 ### `CHANGE_HISTORY_NOT_READY` — never report it as "no changes"
 

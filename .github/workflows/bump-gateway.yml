@@ -116,13 +116,16 @@ jobs:
     # this job never reads — it would resolve the unchanged `staging` dist-tag,
     # find nothing pending and exit green, costing a runner for nothing.
     #
-    # Neither condition applies to the cron or a dispatch: those carry no
-    # `workflow_run` payload, so both fields are empty and the first clause is
-    # what lets them through.
+    # A dry run of the publish (`publish.yml`'s `run-name`) published nothing.
+    #
+    # The cron and a dispatch carry no `workflow_run` payload, so the first
+    # clause is what lets them through.
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'staging')
+       github.event.workflow_run.head_branch == 'staging' &&
+       !(github.event.workflow_run.event == 'workflow_dispatch' &&
+         github.event.workflow_run.display_title == 'Dry run'))
     steps:
       # FAIL LOUDLY AND NAME THE SECRET, rather than letting the mint below die
       # on an empty input with a message about the action's own schema.
@@ -203,28 +206,20 @@ jobs:
         id: published
         working-directory: gateway
         env:
-          # True only on the immediate path. A publish just finished, so the
-          # dist-tag is EXPECTED to have moved — and npm's registry read is
-          # CDN-fronted and can lag the write by tens of seconds. Without this
-          # wait the immediate path would frequently resolve the version the
-          # gateway already pins, find nothing pending, and exit green: a race
-          # the daily cron never had, converted straight back into a silent
-          # stall. On the cron and dispatch paths there is nothing to wait for,
-          # so a single read is taken and no warning is possible.
-          #
-          # POLL_ATTEMPTS / POLL_SLEEP are deliberately not set here — the
-          # defaults below (10 × 15s ≈ 2.5 minutes) are the CI values.
-          # `bump-gateway-workflow.test.ts` overrides them so the retry is
-          # exercised without ten real sleeps.
-          EXPECT_CHANGE: ${{ github.event_name == 'workflow_run' }}
+          # ENG-7358: the patch number of the version to wait for, because
+          # `publish.yml` uses its run number as the patch. npm can take minutes
+          # to show a new version. Empty on the cron and a dispatch: one read.
+          # Only the tests set POLL_ATTEMPTS and POLL_SLEEP; here it is 40 × 15s.
+          PUBLISHED_RUN: ${{ github.event.workflow_run.run_number }}
         run: |
           set -euo pipefail
           current=$(node -p "require('./package.json').dependencies['@rockhopper-co/mcp-server'] || ''")
           attempts=1
-          if [ "${EXPECT_CHANGE:-false}" = "true" ]; then
-            attempts="${POLL_ATTEMPTS:-10}"
+          if [ -n "${PUBLISHED_RUN:-}" ]; then
+            attempts="${POLL_ATTEMPTS:-40}"
           fi
           v=""
+          arrived=false
           i=0
           while [ "$i" -lt "$attempts" ]; do
             i=$((i + 1))
@@ -232,7 +227,11 @@ jobs:
             # unreachable registry leaves `v` empty and is refused below, the
             # same as a missing dist-tag. Silence is not a measurement.
             v=$(npm view @rockhopper-co/mcp-server dist-tags.staging 2>/dev/null || true)
-            if [ -n "$v" ] && [ "$v" != "$current" ]; then
+            patch="${v#*.*.}"
+            patch="${patch%%-*}"
+            # `-ge`: a later publish may have moved the tag past this one.
+            if [ -n "$v" ] && [ "$patch" -ge "${PUBLISHED_RUN:-0}" ]; then
+              arrived=true
               break
             fi
             if [ "$i" -lt "$attempts" ]; then
@@ -247,8 +246,9 @@ jobs:
             echo "::error::@rockhopper-co/mcp-server has no staging dist-tag, or the registry could not be read after $attempts attempt(s). Publish from mcp-server's staging branch first, or re-run once npm is reachable."
             exit 1
           fi
-          if [ "${EXPECT_CHANGE:-false}" = "true" ] && [ "$v" = "$current" ]; then
-            echo "::warning::A publish run completed but the staging dist-tag is still $v after $attempts checks. Either the publish was a dry run, or the registry has not propagated. The daily cron will catch it."
+          if [ "$arrived" != "true" ]; then
+            echo "::error::Publish run $PUBLISHED_RUN finished, but npm still shows $v under the staging dist-tag after $attempts checks. The gateway was NOT moved. Run this workflow again once npm shows the new version, or leave it to the daily cron."
+            exit 1
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "Published on staging: $v (gateway currently pins ${current:-nothing})"

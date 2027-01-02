@@ -17,6 +17,8 @@
  * Retrying cannot make this file's history reconstructible.
  */
 
+import { quoted } from './typed-text.js';
+
 /** The backend's refusal code, matched structurally so no import cycle forms. */
 export const CELL_HISTORY_UNAVAILABLE_CODE = 'CELL_HISTORY_UNAVAILABLE';
 
@@ -62,7 +64,7 @@ export function cellHistoryUnavailableToolResult(
         text:
           `${UNAVAILABLE_MARKER} — this is NOT a result and NOT an empty result.\n` +
           `Rockhopper cannot report the change history of ${cell} on ` +
-          `"${sheetName}" for this file.\n` +
+          `${quoted(sheetName)} for this file.\n` +
           `Do NOT say the cell has no history, that nothing changed, or that ` +
           `the history is empty — none of that is known.\n` +
           `Retrying will not change this answer.\n` +

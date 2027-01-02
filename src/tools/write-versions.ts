@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ApiClient } from '../api-client.js';
 import { formatVersion } from '../version-format.js';
+import { quoted } from '../typed-text.js';
 import {
   awaitVersionWrite,
   versionWriteOutcomeText,
@@ -65,7 +66,7 @@ export function registerWriteVersionTools(
             content: [
               {
                 type: 'text',
-                text: `File "${file.name}" has no uncommitted changes to commit.`,
+                text: `File ${quoted(file.name)} has no uncommitted changes to commit.`,
               },
             ],
             isError: true,
@@ -103,7 +104,7 @@ export function registerWriteVersionTools(
           'version commit',
         );
         const note =
-          outcome.kind === 'no_op' ? '' : `\nDescription: "${description}"`;
+          outcome.kind === 'no_op' ? '' : `\nDescription: ${quoted(description)}`;
         return { content: [{ type: 'text', text: text + note }], isError };
       } catch (error) {
         return {
@@ -152,7 +153,7 @@ export function registerWriteVersionTools(
             content: [
               {
                 type: 'text',
-                text: `File "${file.name}" has no uncommitted changes to discard.`,
+                text: `File ${quoted(file.name)} has no uncommitted changes to discard.`,
               },
             ],
             isError: true,
@@ -168,7 +169,7 @@ export function registerWriteVersionTools(
           'Changes discarded',
           'discard',
         );
-        const note = outcome.kind === 'no_op' ? '' : `\nReason: "${description}"`;
+        const note = outcome.kind === 'no_op' ? '' : `\nReason: ${quoted(description)}`;
         return { content: [{ type: 'text', text: text + note }], isError };
       } catch (error) {
         return {

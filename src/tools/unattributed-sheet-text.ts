@@ -1,5 +1,6 @@
 import { formatSpreadsheetChangeRows } from '../change-row-vocabulary.js';
 import type { LedgerSheetPage } from '../ledger-sheet-page.js';
+import { quoted } from '../typed-text.js';
 
 /**
  * ENG-5876 — the text of one sheet-mode page of `get_unattributed_changes`.
@@ -19,13 +20,13 @@ export function formatSheetPage(
 ): string {
   if (page.changes.length === 0) {
     return cursor
-      ? `No more unattributed changes on sheet "${sheetName}" after this cursor.`
-      : `No unattributed changes on sheet "${sheetName}".`;
+      ? `No more unattributed changes on sheet ${quoted(sheetName)} after this cursor.`
+      : `No unattributed changes on sheet ${quoted(sheetName)}.`;
   }
   const after =
     page.shownBefore > 0 ? ` after the ${page.shownBefore} shown on earlier pages` : '';
   const lines = [
-    `Showing ${page.changes.length} change(s) on sheet "${sheetName}"${after} ` +
+    `Showing ${page.changes.length} change(s) on sheet ${quoted(sheetName)}${after} ` +
       `(the change summary counts ${page.totalCount} on this sheet).`,
     '',
     formatSpreadsheetChangeRows(page.changes),
@@ -33,7 +34,7 @@ export function formatSheetPage(
   if (page.nextCursor) {
     lines.push(
       '',
-      `More changes on this sheet. Pass \`sheetName="${sheetName}"\` and ` +
+      `More changes on this sheet. Pass \`sheetName=${quoted(sheetName)}\` and ` +
         `\`cursor="${page.nextCursor}"\` to fetch the next page.`,
     );
   }

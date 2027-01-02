@@ -27,6 +27,7 @@
 
 import { aiAttributionFromBody, aiAttributionSuffix } from './ai-attribution.js';
 import { accountClause, accountNoteSuffix } from './change-account-words.js';
+import { openWithFreshness } from './ledger-freshness.js';
 import {
   aiLinksClause,
   aiLinksUnavailableSuffix,
@@ -35,6 +36,7 @@ import {
   documentSide,
 } from './change-row-vocabulary.js';
 import type { DocumentChangeRow, DocumentChangesResponse } from './types.js';
+import { oneLine, quoted } from './typed-text.js';
 
 export {
   changeModelForFileType,
@@ -102,7 +104,7 @@ export function documentChangesUnavailableToolResult(ctx: {
     fileMsId: ctx.fileMsId,
     declineReason: ctx.declineReason ?? null,
   };
-  const subject = ctx.fileName ? `"${ctx.fileName}"` : 'this file';
+  const subject = ctx.fileName ? quoted(ctx.fileName) : 'this file';
   return {
     content: [
       {
@@ -161,10 +163,10 @@ export function formatDocumentRow(row: DocumentChangeRow): string {
   const when = row.occurredAt ?? row.firstObservedAt;
   const capped = row.truncated ? ' [text shortened]' : '';
   const label = documentChangeLabel(row.changeKind, row.anchorProviderId);
-  return (
+  return oneLine(
     `- **${where}**${label ? ` (${label})` : ''}: ` +
-    `${rowSides(row, documentChangeWord(row.changeKind))}` +
-    `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`
+      `${rowSides(row, documentChangeWord(row.changeKind))}` +
+      `${account}${aiLinksClause(row.aiLinks)} — ${when}${capped}`,
   );
 }
 
@@ -188,13 +190,15 @@ export function formatDocumentChanges(
     aiAttributionSuffix(aiAttributionFromBody(response)) +
     accountNoteSuffix(response.rows.map(documentRowAccount));
   const scope =
-    `Changes to "${fileName}" since the last saved version ` +
+    `Changes to ${quoted(fileName)} since the last saved version ` +
     `(${response.windowStart}).`;
   if (response.rows.length === 0) {
     // An honest zero: the window WAS served, and it was empty. The window is
     // named so the caller can see what the answer covers — which a reader that
     // could not see the rows at all was never able to say.
-    return `${scope}\nNo changes recorded in this window.${note}`;
+    // While the ledger is behind the file the zero is not that claim.
+    const none = `${scope}\nNo changes recorded in this window.`;
+    return openWithFreshness(response, 0, none, true) + note;
   }
   const lines = [
     `${response.rows.length} change(s). ${scope}`,
@@ -211,5 +215,5 @@ export function formatDocumentChanges(
         'see all of them.',
     );
   }
-  return lines.join('\n') + note;
+  return openWithFreshness(response, response.rows.length, lines.join('\n'), false) + note;
 }
